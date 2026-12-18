@@ -206,18 +206,29 @@
     modo: 'supabase',
     async publico(slug) {
       const n = (await api('/rest/v1/ag_negocios?select=*&slug=eq.' + encodeURIComponent(slug) + '&publicado=eq.true&limit=1', {}, false))[0];
-      if (!n) return { negocio: null, servicios: [], horarios: [] };
-      const [servicios, horarios] = await Promise.all([
+      if (!n) return { negocio: null, servicios: [], horarios: [], profesionales: [] };
+      const [servicios, horarios, profesionales] = await Promise.all([
         api('/rest/v1/ag_servicios?select=*&activo=eq.true&order=orden.asc&negocio_id=eq.' + n.id, {}, false),
-        api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id, {}, false)]);
-      return { negocio: n, servicios, horarios: horarios.map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })) };
+        api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id, {}, false),
+        api('/rest/v1/ag_profesionales?select=*&activo=eq.true&order=orden.asc&negocio_id=eq.' + n.id, {}, false)]);
+      return { negocio: n, servicios, profesionales, horarios: horarios.map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })) };
     },
-    async profesionales() { return []; },
-    async guardarProfesional() { throw new Error('Varios profesionales estará disponible en el plan Pro.'); },
-    async borrarProfesional() {},
-    async horas(slug, servicioId, dia) { return rpc('ag_horas', { p_slug: slug, p_servicio: servicioId, p_dia: dia }); },
-    async reservar({ slug, servicio, inicio, nombre, tel, nota }) {
-      return rpc('ag_reservar', { p_slug: slug, p_servicio: servicio, p_inicio: inicio, p_nombre: nombre, p_tel: tel, p_nota: nota || '' });
+    async profesionales() { const n = await mio(); return api('/rest/v1/ag_profesionales?select=*&order=orden.asc&negocio_id=eq.' + n.id); },
+    async guardarProfesional(p) {
+      const n = await mio(); const x = { nombre: p.nombre, cargo: p.cargo || '', activo: p.activo !== false };
+      if (p.id) return (await api('/rest/v1/ag_profesionales?id=eq.' + p.id, { method: 'PATCH', headers: REP, body: JSON.stringify(x) }))[0];
+      const l = await sb.profesionales(); x.negocio_id = n.id; x.orden = l.length ? Math.max(...l.map(o => o.orden)) + 1 : 0;
+      const r = (await api('/rest/v1/ag_profesionales', { method: 'POST', headers: REP, body: JSON.stringify(x) }))[0];
+      await api('/rest/v1/ag_horarios', { method: 'POST', headers: J, body: JSON.stringify([1, 2, 3, 4, 5].map(dia => ({ negocio_id: n.id, prof_id: r.id, dia, desde: '09:00', hasta: '18:00' }))) });
+      return r;
+    },
+    async borrarProfesional(id) {
+      const l = await sb.profesionales(); if (l.length <= 1) throw new Error('Debe quedar al menos un profesional.');
+      await api('/rest/v1/ag_profesionales?id=eq.' + id, { method: 'DELETE' });
+    },
+    async horas(slug, servicioId, dia, prof) { return rpc('ag_horas', { p_slug: slug, p_servicio: servicioId, p_dia: dia, p_prof: prof && prof !== 'any' ? prof : null }); },
+    async reservar({ slug, servicio, inicio, nombre, tel, nota, prof }) {
+      return rpc('ag_reservar', { p_slug: slug, p_servicio: servicio, p_inicio: inicio, p_nombre: nombre, p_tel: tel, p_nota: nota || '', p_prof: prof && prof !== 'any' ? prof : null });
     },
     async cancelarCliente(id, token) { return rpc('ag_cancelar', { p_id: id, p_token: token }); },
     async sesion() { if (!ses) return null; if (ses.expires_at && ses.expires_at * 1000 < Date.now() + 30000 && !(await refrescar())) return null; return ses ? { email: ses.user?.email || '' } : null; },
@@ -252,21 +263,22 @@
       return r[0];
     },
     async borrarServicio(id) { await api('/rest/v1/ag_servicios?id=eq.' + id, { method: 'DELETE' }); },
-    async horarios() { const n = await mio(); return (await api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id)).map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })); },
-    async guardarHorarios(lista) {
-      const n = await mio();
-      await api('/rest/v1/ag_horarios?negocio_id=eq.' + n.id, { method: 'DELETE' });
-      if (lista.length) await api('/rest/v1/ag_horarios', { method: 'POST', headers: J, body: JSON.stringify(lista.map(h => ({ negocio_id: n.id, dia: h.dia, desde: h.desde, hasta: h.hasta }))) });
+    async horarios(prof) { const n = await mio(); return (await api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id + (prof ? '&prof_id=eq.' + prof : ''))).map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })); },
+    async guardarHorarios(lista, prof) {
+      const n = await mio(); if (!prof) prof = (await sb.profesionales())[0]?.id;
+      await api('/rest/v1/ag_horarios?prof_id=eq.' + prof, { method: 'DELETE' });
+      if (lista.length) await api('/rest/v1/ag_horarios', { method: 'POST', headers: J, body: JSON.stringify(lista.map(h => ({ negocio_id: n.id, prof_id: prof, dia: h.dia, desde: h.desde, hasta: h.hasta }))) });
     },
     async bloqueos() { const n = await mio(); return api('/rest/v1/ag_bloqueos?select=*&order=desde.asc&hasta=gt.' + encodeURIComponent(new Date().toISOString()) + '&negocio_id=eq.' + n.id); },
     async guardarBloqueo(b) { const n = await mio(); await api('/rest/v1/ag_bloqueos', { method: 'POST', headers: J, body: JSON.stringify({ negocio_id: n.id, ...b }) }); },
     async borrarBloqueo(id) { await api('/rest/v1/ag_bloqueos?id=eq.' + id, { method: 'DELETE' }); },
     async citas(desde, hasta) { const n = await mio(); return api('/rest/v1/ag_citas?select=*&order=inicio.asc&negocio_id=eq.' + n.id + '&inicio=gte.' + encodeURIComponent(desde) + '&inicio=lt.' + encodeURIComponent(hasta)); },
     async cambiarEstado(id, estado) { await api('/rest/v1/ag_citas?id=eq.' + id, { method: 'PATCH', headers: J, body: JSON.stringify({ estado }) }); },
-    async crearCita({ servicio, inicio, nombre, tel, nota }) {
+    async crearCita({ servicio, inicio, nombre, tel, nota, prof }) {
       const n = await mio(); [nombre, tel] = validar(nombre, tel);
       const s = (await sb.servicios()).find(x => x.id === servicio); const ini = new Date(inicio);
-      const r = await api('/rest/v1/ag_citas', { method: 'POST', headers: REP, body: JSON.stringify({ negocio_id: n.id, servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + n.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: nota || '', estado: 'confirmada' }) });
+      const ps = await sb.profesionales(); const pr = ps.find(x => x.id === prof) || ps.find(x => x.activo) || ps[0];
+      const r = await api('/rest/v1/ag_citas', { method: 'POST', headers: REP, body: JSON.stringify({ negocio_id: n.id, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + n.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: nota || '', estado: 'confirmada' }) });
       return r[0];
     },
     async subirLogo(file) {
