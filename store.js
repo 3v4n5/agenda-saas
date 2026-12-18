@@ -56,14 +56,14 @@
   const semilla = () => {
     const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv) => ({ id: 'c' + n, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
     const servicios = [
-      { id: 's1', nombre: 'Corte clásico', descripcion: 'Corte con máquina y tijera, lavado incluido.', duracion_min: 30, precio: 25000, activo: true, orden: 0 },
-      { id: 's2', nombre: 'Corte + barba', descripcion: 'Corte y perfilado de barba con toalla caliente.', duracion_min: 45, precio: 38000, activo: true, orden: 1 },
-      { id: 's3', nombre: 'Barba', descripcion: 'Perfilado y afeitado.', duracion_min: 20, precio: 15000, activo: true, orden: 2 },
+      { id: 's1', nombre: 'Corte clásico', foto: 'https://images.unsplash.com/photo-1735150949646-f998a2061b82?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Corte con máquina y tijera, lavado incluido.', duracion_min: 30, precio: 25000, activo: true, orden: 0 },
+      { id: 's2', nombre: 'Corte + barba', foto: 'https://images.unsplash.com/photo-1673265871836-71ccdd4eabbe?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Corte y perfilado de barba con toalla caliente.', duracion_min: 45, precio: 38000, activo: true, orden: 1 },
+      { id: 's3', nombre: 'Barba', foto: 'https://images.unsplash.com/photo-1559453252-1634e4c59f20?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Perfilado y afeitado.', duracion_min: 20, precio: 15000, activo: true, orden: 2 },
     ];
     const d1 = T.suma(h, 1);
     return {
       sesion: false,
-      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', logo_url: '', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
+      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', logo_url: '', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
       servicios,
       horarios: [1, 2, 3, 4, 5, 6].flatMap(d => [{ id: uid(), dia: d, desde: '09:00', hasta: '12:00' }, { id: uid(), dia: d, desde: '14:00', hasta: '18:00' }]),
       bloqueos: [],
