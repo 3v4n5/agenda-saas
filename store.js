@@ -1,0 +1,249 @@
+/* Capa de datos de la agenda. Dos motores con la misma interfaz:
+   · demo      → localStorage (sin servidor, para probar)
+   · supabase  → PostgREST + Auth + Storage por fetch (sin librerías)
+   Toda la lógica de horas se calcula en hora de Colombia (UTC-5, sin horario de verano). */
+(() => {
+  const C = window.CFG || {};
+  const SB = !!(C.supabaseUrl && C.supabaseKey);
+  const base = (C.supabaseUrl || '').replace(/\/$/, '');
+  const TZ = 'America/Bogota', OFF = 5; // hora local = UTC-5
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+  const slugify = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'negocio';
+  const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
+
+  /* ─────────── fechas en hora de Colombia ─────────── */
+  const fDia = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const fHora = new Intl.DateTimeFormat('es-CO', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true });
+  const fLargo = new Intl.DateTimeFormat('es-CO', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+  const fCorto = new Intl.DateTimeFormat('es-CO', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
+  const T = {
+    TZ,
+    dia: d => fDia.format(new Date(d)),                       // ISO → 'YYYY-MM-DD' local
+    hoy: () => fDia.format(new Date()),
+    hora: d => fHora.format(new Date(d)).replace(/\s/g, ' ').replace('a. m.', 'am').replace('p. m.', 'pm'),
+    largo: d => fLargo.format(new Date(d)),
+    corto: d => fCorto.format(new Date(d)).replace('.', ''),
+    // 'YYYY-MM-DD' + 'HH:MM' local → instante ISO
+    inst: (dia, hm) => { const [y, m, d] = dia.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(Date.UTC(y, m - 1, d, h + OFF, mi)).toISOString(); },
+    suma: (dia, n) => { const [y, m, d] = dia.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n, 12)).toISOString().slice(0, 10); },
+    dow: dia => { const [y, m, d] = dia.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay(); },
+    hm: d => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(d)); return p === '24:00' ? '00:00' : p; },
+    dur: m => m >= 60 ? (Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')) : m + ' min',
+    pesos: n => n == null ? '' : '$' + Number(n).toLocaleString('es-CO'),
+  };
+  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+  async function procesar(file, max, q) {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+    let blob = await new Promise(r => cv.toBlob(r, 'image/webp', q));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+    return blob;
+  }
+  const aDataUrl = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+  const ACTIVA = e => e === 'pendiente' || e === 'confirmada';
+  const validar = (nombre, tel) => {
+    nombre = String(nombre || '').trim(); tel = String(tel || '').trim();
+    if (nombre.length < 2 || nombre.length > 80) throw new Error('Escribe tu nombre.');
+    if (!/^[0-9+() -]{7,20}$/.test(tel)) throw new Error('Escribe un teléfono válido.');
+    return [nombre, tel];
+  };
+
+  /* ─────────── MODO DEMO ─────────── */
+  const KD = 'agenda-demo-v1';
+  const semilla = () => {
+    const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv) => ({ id: 'c' + n, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
+    const servicios = [
+      { id: 's1', nombre: 'Corte clásico', descripcion: 'Corte con máquina y tijera, lavado incluido.', duracion_min: 30, precio: 25000, activo: true, orden: 0 },
+      { id: 's2', nombre: 'Corte + barba', descripcion: 'Corte y perfilado de barba con toalla caliente.', duracion_min: 45, precio: 38000, activo: true, orden: 1 },
+      { id: 's3', nombre: 'Barba', descripcion: 'Perfilado y afeitado.', duracion_min: 20, precio: 15000, activo: true, orden: 2 },
+    ];
+    const d1 = T.suma(h, 1);
+    return {
+      sesion: false,
+      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', logo_url: '', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
+      servicios,
+      horarios: [1, 2, 3, 4, 5, 6].flatMap(d => [{ id: uid(), dia: d, desde: '09:00', hasta: '12:00' }, { id: uid(), dia: d, desde: '14:00', hasta: '18:00' }]),
+      bloqueos: [],
+      citas: [mk(1, d1, '10:00', 'confirmada', 'Carlos Ruiz', '3101112233', servicios[0]), mk(2, d1, '15:00', 'pendiente', 'Andrés Mejía', '3205556677', servicios[1])],
+    };
+  };
+  const leerD = () => { try { return JSON.parse(localStorage.getItem(KD)) || semilla(); } catch { return semilla(); } };
+  const guardarD = d => { try { localStorage.setItem(KD, JSON.stringify(d)); } catch { throw new Error('El navegador se quedó sin espacio de prueba.'); } };
+  const sinSeg = x => (x || '').slice(0, 5);
+
+  function horasD(d, servicioId, dia) {
+    const n = d.negocio, s = d.servicios.find(x => x.id === servicioId && x.activo); if (!n.publicado || !s) return [];
+    const hoy = T.hoy(); if (dia < hoy || dia > T.suma(hoy, n.dias_max)) return [];
+    const dur = (s.duracion_min + n.descanso_min) * 60000, ms = s.duracion_min * 60000, out = [];
+    for (const h of d.horarios.filter(x => x.dia === T.dow(dia)).sort((a, b) => a.desde.localeCompare(b.desde))) {
+      let t = new Date(T.inst(dia, sinSeg(h.desde))).getTime(); const fin = new Date(T.inst(dia, sinSeg(h.hasta))).getTime();
+      while (t + ms <= fin) {
+        const a = t, b = t + dur;
+        if (a >= Date.now() + n.anticipacion_min * 60000
+          && !d.bloqueos.some(x => new Date(x.desde) < b && new Date(x.hasta) > a)
+          && !d.citas.some(c => ACTIVA(c.estado) && new Date(c.inicio) < b && new Date(c.fin) > a)) out.push(new Date(t).toISOString());
+        t += n.paso_min * 60000;
+      }
+    }
+    return out;
+  }
+  function citaD(d, { servicio, inicio, nombre, tel, nota, estado }) {
+    const s = d.servicios.find(x => x.id === servicio); const ini = new Date(inicio);
+    return { id: uid(), servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + d.negocio.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: String(nota || '').slice(0, 300), estado, token: uid() };
+  }
+
+  const demo = {
+    modo: 'demo',
+    async publico() { const d = leerD(); return { negocio: d.negocio, servicios: d.servicios.filter(s => s.activo).sort((a, b) => a.orden - b.orden), horarios: d.horarios }; },
+    async horas(slug, servicioId, dia) { return horasD(leerD(), servicioId, dia); },
+    async reservar({ slug, servicio, inicio, nombre, tel, nota }) {
+      const d = leerD(); [nombre, tel] = validar(nombre, tel);
+      const dia = T.dia(inicio);
+      if (!horasD(d, servicio, dia).includes(new Date(inicio).toISOString())) throw new Error('Esa hora ya no está disponible. Elige otra.');
+      if (d.citas.filter(c => c.cliente_tel === tel && c.estado === 'pendiente' && new Date(c.inicio) > new Date()).length >= 3) throw new Error('Ya tienes varias citas pendientes con este negocio.');
+      const c = citaD(d, { servicio, inicio, nombre, tel, nota, estado: d.negocio.auto_confirmar ? 'confirmada' : 'pendiente' });
+      d.citas.push(c); guardarD(d);
+      return { id: c.id, token: c.token, estado: c.estado, inicio: c.inicio, servicio: c.servicio_nombre, duracion_min: c.duracion_min };
+    },
+    async cancelarCliente(id, token) { const d = leerD(); const c = d.citas.find(x => x.id === id && x.token === token && ACTIVA(x.estado) && new Date(x.inicio) > new Date()); if (!c) return false; c.estado = 'cancelada'; guardarD(d); return true; },
+    async sesion() { return leerD().sesion ? { email: 'demo@agenda.local' } : null; },
+    async entrar() { const d = leerD(); d.sesion = true; guardarD(d); return { email: 'demo@agenda.local' }; },
+    async salir() { const d = leerD(); d.sesion = false; guardarD(d); },
+    async miNegocio() { return leerD().negocio; },
+    async guardarNegocio(n) { const d = leerD(); d.negocio = { ...d.negocio, ...n }; guardarD(d); return d.negocio; },
+    async borrarNegocio() { localStorage.removeItem(KD); },
+    async servicios() { return leerD().servicios.slice().sort((a, b) => a.orden - b.orden); },
+    async guardarServicio(s) {
+      const d = leerD(); const x = { ...s };
+      if (!x.id) { x.id = uid(); x.orden = d.servicios.length ? Math.max(...d.servicios.map(o => o.orden)) + 1 : 0; x.activo = x.activo !== false; d.servicios.push(x); }
+      else d.servicios = d.servicios.map(o => o.id === x.id ? { ...o, ...x } : o);
+      guardarD(d); return x;
+    },
+    async borrarServicio(id) { const d = leerD(); d.servicios = d.servicios.filter(o => o.id !== id); guardarD(d); },
+    async horarios() { return leerD().horarios; },
+    async guardarHorarios(lista) { const d = leerD(); d.horarios = lista.map(h => ({ id: uid(), dia: h.dia, desde: h.desde, hasta: h.hasta })); guardarD(d); },
+    async bloqueos() { return leerD().bloqueos.filter(b => new Date(b.hasta) > new Date()).sort((a, b) => a.desde.localeCompare(b.desde)); },
+    async guardarBloqueo(b) { const d = leerD(); d.bloqueos.push({ id: uid(), ...b }); guardarD(d); },
+    async borrarBloqueo(id) { const d = leerD(); d.bloqueos = d.bloqueos.filter(b => b.id !== id); guardarD(d); },
+    async citas(desde, hasta) { return leerD().citas.filter(c => c.inicio >= desde && c.inicio < hasta).sort((a, b) => a.inicio.localeCompare(b.inicio)); },
+    async cambiarEstado(id, estado) { const d = leerD(); const c = d.citas.find(x => x.id === id); if (c) c.estado = estado; guardarD(d); },
+    async crearCita({ servicio, inicio, nombre, tel, nota }) {
+      const d = leerD(); [nombre, tel] = validar(nombre, tel);
+      const c = citaD(d, { servicio, inicio, nombre, tel, nota, estado: 'confirmada' });
+      if (d.citas.some(o => ACTIVA(o.estado) && o.inicio < c.fin && o.fin > c.inicio)) throw new Error('Ese horario se cruza con otra cita.');
+      d.citas.push(c); guardarD(d); return c;
+    },
+    async subirLogo(file) { return aDataUrl(await procesar(file, 320, .8)); },
+    enlace(slug) { return 'index.html' + (slug && slug !== 'demo' ? '?n=' + slug : ''); },
+    reiniciar() { localStorage.removeItem(KD); },
+  };
+
+  /* ─────────── MODO SUPABASE ─────────── */
+  const KS = 'agenda-sb-sesion';
+  let ses = null; try { ses = JSON.parse(localStorage.getItem(KS)); } catch {}
+  const guardarSes = s => { ses = s; s ? localStorage.setItem(KS, JSON.stringify(s)) : localStorage.removeItem(KS); };
+  const H = (auth, extra) => ({ apikey: C.supabaseKey, Authorization: 'Bearer ' + (auth && ses ? ses.access_token : C.supabaseKey), ...extra });
+  const traducir = m => ({
+    'Invalid login credentials': 'Correo o contraseña incorrectos.',
+    'Email not confirmed': 'Falta confirmar tu correo. Revisa tu bandeja de entrada.',
+  }[m] || (/ag_sin_cruces|exclusion/i.test(m) ? 'Ese horario se cruza con otra cita.' : m));
+  async function falla(r) {
+    let m = ''; try { const j = await r.json(); m = j.msg || j.message || j.error_description || j.error || ''; } catch {}
+    throw new Error(traducir(m) || 'Error ' + r.status);
+  }
+  async function refrescar() {
+    if (!ses || !ses.refresh_token) return false;
+    const r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: ses.refresh_token }) });
+    if (!r.ok) { guardarSes(null); return false; }
+    guardarSes(await r.json()); return true;
+  }
+  async function api(path, o = {}, auth = true) {
+    const hacer = () => fetch(base + path, { ...o, headers: H(auth, o.headers) });
+    let r = await hacer();
+    if (r.status === 401 && auth && await refrescar()) r = await hacer();
+    if (!r.ok) await falla(r);
+    return r.status === 204 ? null : r.headers.get('content-type')?.includes('json') ? r.json() : r;
+  }
+  const J = { 'Content-Type': 'application/json' }, REP = { ...J, Prefer: 'return=representation' };
+  const rpc = (fn, args, auth = false) => api('/rest/v1/rpc/' + fn, { method: 'POST', headers: J, body: JSON.stringify(args) }, auth);
+  const pub = p => `${base}/storage/v1/object/public/ag-fotos/${p}`;
+  let miN = null;
+  const mio = async () => { const n = await sb.miNegocio(); if (!n) throw new Error('Primero crea tu negocio.'); return n; };
+
+  const sb = {
+    modo: 'supabase',
+    async publico(slug) {
+      const n = (await api('/rest/v1/ag_negocios?select=*&slug=eq.' + encodeURIComponent(slug) + '&publicado=eq.true&limit=1', {}, false))[0];
+      if (!n) return { negocio: null, servicios: [], horarios: [] };
+      const [servicios, horarios] = await Promise.all([
+        api('/rest/v1/ag_servicios?select=*&activo=eq.true&order=orden.asc&negocio_id=eq.' + n.id, {}, false),
+        api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id, {}, false)]);
+      return { negocio: n, servicios, horarios: horarios.map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })) };
+    },
+    async horas(slug, servicioId, dia) { return rpc('ag_horas', { p_slug: slug, p_servicio: servicioId, p_dia: dia }); },
+    async reservar({ slug, servicio, inicio, nombre, tel, nota }) {
+      return rpc('ag_reservar', { p_slug: slug, p_servicio: servicio, p_inicio: inicio, p_nombre: nombre, p_tel: tel, p_nota: nota || '' });
+    },
+    async cancelarCliente(id, token) { return rpc('ag_cancelar', { p_id: id, p_token: token }); },
+    async sesion() { if (!ses) return null; if (ses.expires_at && ses.expires_at * 1000 < Date.now() + 30000 && !(await refrescar())) return null; return ses ? { email: ses.user?.email || '' } : null; },
+    async entrar(email, pass) {
+      const r = await fetch(base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass }) });
+      if (!r.ok) await falla(r); guardarSes(await r.json()); miN = null; return { email };
+    },
+    async salir() { try { await api('/auth/v1/logout', { method: 'POST' }); } catch {} guardarSes(null); miN = null; },
+    async miNegocio() {
+      if (miN) return miN;
+      const u = ses?.user?.id; if (!u) throw new Error('Sin sesión');
+      miN = (await api('/rest/v1/ag_negocios?select=*&user_id=eq.' + u + '&limit=1'))[0] || null; return miN;
+    },
+    async guardarNegocio(n) {
+      const actual = await sb.miNegocio().catch(() => null);
+      if (!actual) {
+        const slug = slugify(n.slug || n.nombre) + '-' + Math.random().toString(36).slice(2, 6);
+        const r = await api('/rest/v1/ag_negocios', { method: 'POST', headers: REP, body: JSON.stringify({ user_id: ses.user.id, slug, ...n }) });
+        return (miN = r[0]);
+      }
+      const r = await api('/rest/v1/ag_negocios?id=eq.' + actual.id, { method: 'PATCH', headers: REP, body: JSON.stringify(n) });
+      return (miN = r[0]);
+    },
+    async borrarNegocio() { const n = await sb.miNegocio(); if (!n) return; await api('/rest/v1/ag_negocios?id=eq.' + n.id, { method: 'DELETE' }); await sb.salir(); },
+    async servicios() { const n = await mio(); return api('/rest/v1/ag_servicios?select=*&order=orden.asc&negocio_id=eq.' + n.id); },
+    async guardarServicio(s) {
+      const n = await mio(); const x = { ...s, negocio_id: n.id };
+      if (!x.id) { delete x.id; const l = await sb.servicios(); x.orden = l.length ? Math.max(...l.map(o => o.orden)) + 1 : 0; }
+      const r = x.id
+        ? await api('/rest/v1/ag_servicios?id=eq.' + x.id, { method: 'PATCH', headers: REP, body: JSON.stringify(x) })
+        : await api('/rest/v1/ag_servicios', { method: 'POST', headers: REP, body: JSON.stringify(x) });
+      return r[0];
+    },
+    async borrarServicio(id) { await api('/rest/v1/ag_servicios?id=eq.' + id, { method: 'DELETE' }); },
+    async horarios() { const n = await mio(); return (await api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id)).map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })); },
+    async guardarHorarios(lista) {
+      const n = await mio();
+      await api('/rest/v1/ag_horarios?negocio_id=eq.' + n.id, { method: 'DELETE' });
+      if (lista.length) await api('/rest/v1/ag_horarios', { method: 'POST', headers: J, body: JSON.stringify(lista.map(h => ({ negocio_id: n.id, dia: h.dia, desde: h.desde, hasta: h.hasta }))) });
+    },
+    async bloqueos() { const n = await mio(); return api('/rest/v1/ag_bloqueos?select=*&order=desde.asc&hasta=gt.' + encodeURIComponent(new Date().toISOString()) + '&negocio_id=eq.' + n.id); },
+    async guardarBloqueo(b) { const n = await mio(); await api('/rest/v1/ag_bloqueos', { method: 'POST', headers: J, body: JSON.stringify({ negocio_id: n.id, ...b }) }); },
+    async borrarBloqueo(id) { await api('/rest/v1/ag_bloqueos?id=eq.' + id, { method: 'DELETE' }); },
+    async citas(desde, hasta) { const n = await mio(); return api('/rest/v1/ag_citas?select=*&order=inicio.asc&negocio_id=eq.' + n.id + '&inicio=gte.' + encodeURIComponent(desde) + '&inicio=lt.' + encodeURIComponent(hasta)); },
+    async cambiarEstado(id, estado) { await api('/rest/v1/ag_citas?id=eq.' + id, { method: 'PATCH', headers: J, body: JSON.stringify({ estado }) }); },
+    async crearCita({ servicio, inicio, nombre, tel, nota }) {
+      const n = await mio(); [nombre, tel] = validar(nombre, tel);
+      const s = (await sb.servicios()).find(x => x.id === servicio); const ini = new Date(inicio);
+      const r = await api('/rest/v1/ag_citas', { method: 'POST', headers: REP, body: JSON.stringify({ negocio_id: n.id, servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + n.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: nota || '', estado: 'confirmada' }) });
+      return r[0];
+    },
+    async subirLogo(file) {
+      const n = await mio(); const b = await procesar(file, 320, .85); const ruta = `${n.id}/logo-${Date.now().toString(36)}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`;
+      await api('/storage/v1/object/ag-fotos/' + ruta, { method: 'POST', headers: { 'Content-Type': b.type }, body: b }); return pub(ruta);
+    },
+    enlace(slug) { return 'index.html?n=' + slug; },
+  };
+
+  window.Store = SB ? sb : demo;
+  window.Store.T = T; window.Store.DIAS = DIAS; window.Store.util = { slugify, num };
+})();

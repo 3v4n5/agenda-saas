@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+<script>try{var t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reserva tu cita</title>
+<meta name="description" content="Reserva tu cita en línea, sin llamadas.">
+<meta name="theme-color" content="#ffffff">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1214);--ink:light-dark(#101417,#f1f3f4);--soft:light-dark(#5b646b,#a2abb2);
+--line:light-dark(#e3e7ea,#262c31);--panel:light-dark(#f4f6f7,#171b1e);--acc:light-dark(#0e7c6b,#2fc4a8);--acc-ink:light-dark(#ffffff,#06201b);
+--bad:light-dark(#b42318,#ff7b6e);--ok:light-dark(#157347,#4ade80);--wa:#1fa855}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:12px;height:60px}
+.logo{flex:none;width:36px;height:36px;border-radius:10px;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-weight:800;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:cover}
+.nombre{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tema{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+#tema svg{width:20px;height:20px}#tema .sol{display:none}:root[data-theme=dark] #tema .luna{display:none}:root[data-theme=dark] #tema .sol{display:block}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #tema .luna{display:none}:root:not([data-theme=light]) #tema .sol{display:block}}
+.hero{padding:26px 0 8px}
+.hero h1{margin:0 0 6px;font-size:28px;line-height:1.15;letter-spacing:-.02em}
+.hero p{margin:0;color:var(--soft)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--soft);text-decoration:none}
+.chip.wa{color:#fff;background:var(--wa);border-color:var(--wa);font-weight:600}
+section.paso{margin:22px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+section.paso[hidden]{display:none}
+h2{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:10px}
+h2 b{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-size:14px}
+.srv{display:grid;gap:10px}
+.srv button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel)}
+.srv button:hover{border-color:var(--soft)}.srv button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
+.srv small{display:block;color:var(--soft);font-size:14px;margin-top:2px}.srv .p{font-weight:700;white-space:nowrap}
+.dias{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
+.dias button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;scroll-snap-align:start;width:68px;padding:10px 0;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px;color:var(--soft)}
+.dias button b{display:block;font-size:20px;color:var(--ink);line-height:1.2}
+.dias button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--acc-ink)}.dias button[aria-pressed=true] b{color:var(--acc-ink)}
+.dias button:disabled{opacity:.35;cursor:not-allowed}
+.horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.horas button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:11px 6px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);font-weight:600;font-size:15px}
+.horas button:hover{border-color:var(--soft)}.horas button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--acc-ink)}
+.vacio{color:var(--soft);padding:10px 2px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
+input,textarea{width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit}
+input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+.resumen{margin:14px 0;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px dashed var(--line);font-size:15px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;text-align:center;padding:14px;border-radius:12px;background:var(--acc);color:var(--acc-ink);font-weight:700;font-size:16px}
+.btn:disabled{opacity:.5;cursor:wait}.btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line);margin-top:10px}
+.btn.wa{background:var(--wa);color:#fff;margin-top:10px}
+.err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1em}
+.ok{text-align:center;padding:6px 0}.ok .big{font-size:44px;line-height:1}.ok h2{justify-content:center;margin-top:8px}
+.ok .cita{margin:14px 0;padding:14px;border-radius:12px;background:var(--panel);text-align:left}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--acc) 15%,var(--bg));color:var(--acc)}
+.mis{margin:22px 0}.mis h3{font-size:15px;margin:0 0 8px;color:var(--soft)}
+.mis .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:14px}
+.mis button{all:unset;cursor:pointer;color:var(--bad);font-size:13px;font-weight:600;padding:4px 6px}
+footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
+.nodisp{text-align:center;padding:90px 0}
+.demo{background:var(--acc);color:var(--acc-ink);text-align:center;font-size:13px;padding:6px}
+</style>
+</head>
+<body>
+<div id="demo" class="demo" hidden>Modo demostración · los datos se guardan solo en este navegador</div>
+<header><div class="wrap">
+  <div class="logo" id="logo">·</div><div class="nombre" id="hNombre">Reservas</div>
+  <button id="tema" type="button" aria-label="Cambiar a modo oscuro" title="Modo claro / oscuro"><svg class="luna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></header>
+
+<main class="wrap" id="app"><p class="vacio" style="padding:60px 0;text-align:center">Cargando…</p></main>
+<footer class="wrap" id="pie"></footer>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script>
+(function(){
+const S = Store, T = S.T, $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug = new URLSearchParams(location.search).get('n') || (window.CFG && CFG.slug) || 'demo';
+const KM = 'agenda-mis-citas-' + slug;
+const st = { n: null, srv: [], hor: [], s: null, dia: null, horas: [], h: null };
+const misCitas = () => { try { return JSON.parse(localStorage.getItem(KM)) || []; } catch { return []; } };
+const guardaMis = l => { try { localStorage.setItem(KM, JSON.stringify(l.slice(-10))); } catch {} };
+const wa = (n, txt) => n.whatsapp ? 'https://wa.me/' + String(n.whatsapp).replace(/\D/g, '') + '?text=' + encodeURIComponent(txt) : '';
+
+(function tema(){
+  const r = document.documentElement, b = $('tema'), m = document.querySelector('meta[name=theme-color]');
+  const osc = () => r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const sync = () => { m.content = osc() ? '#0f1214' : '#ffffff'; b.setAttribute('aria-label', osc() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'); };
+  b.onclick = () => { const n = osc() ? 'light' : 'dark'; r.dataset.theme = n; try { localStorage.setItem('tema', n); } catch {} sync(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync); sync();
+})();
+
+async function iniciar(){
+  try {
+    const p = await S.publico(slug);
+    if (!p.negocio) return noDisp();
+    st.n = p.negocio; st.srv = p.servicios; st.hor = p.horarios;
+  } catch (e) { return noDisp(); }
+  const n = st.n;
+  document.title = 'Reserva tu cita · ' + n.nombre;
+  $('hNombre').textContent = n.nombre;
+  $('logo').innerHTML = n.logo_url ? '<img alt="" src="' + esc(n.logo_url) + '">' : esc((n.nombre || '·').trim().charAt(0).toUpperCase());
+  if (n.ejemplo) $('demo').hidden = false;
+  $('pie').textContent = n.nombre + (n.ciudad ? ' · ' + n.ciudad : '');
+  pintar();
+}
+function noDisp(){ $('app').innerHTML = '<div class="nodisp"><h1>Esta agenda no está disponible</h1><p class="vacio">Revisa el enlace o inténtalo más tarde.</p></div>'; }
+
+function pintar(){
+  const n = st.n, w = wa(n, 'Hola, quisiera consultar por una cita en ' + n.nombre);
+  let h = '<div class="hero"><h1>Reserva tu cita</h1><p>' + esc(n.descripcion || 'Elige el servicio, el día y la hora. Te confirmamos enseguida.') + '</p><div class="meta">'
+    + (n.direccion ? '<span class="chip">📍 ' + esc(n.direccion + (n.ciudad ? ', ' + n.ciudad : '')) + '</span>' : '')
+    + (w ? '<a class="chip wa" href="' + esc(w) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div></div>';
+  h += '<div id="mis"></div>';
+  if (!st.srv.length) h += '<section class="paso"><p class="vacio">Este negocio aún no tiene servicios para reservar.</p></section>';
+  else {
+    h += '<section class="paso" id="p1"><h2><b>1</b>Elige el servicio</h2><div class="srv">'
+      + st.srv.map(s => '<button type="button" data-s="' + esc(s.id) + '" aria-pressed="false"><span><strong>' + esc(s.nombre) + '</strong><small>' + T.dur(s.duracion_min) + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</small></span><span class="p">' + esc(T.pesos(s.precio)) + '</span></button>').join('')
+      + '</div></section>'
+      + '<section class="paso" id="p2" hidden><h2><b>2</b>Elige día y hora</h2><div class="dias" id="dias"></div><div id="horas"></div></section>'
+      + '<section class="paso" id="p3" hidden><h2><b>3</b>Tus datos</h2>'
+      + '<div class="resumen" id="res"></div>'
+      + '<label for="nom">Nombre</label><input id="nom" autocomplete="name" maxlength="80" placeholder="Tu nombre">'
+      + '<label for="tel">Celular</label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="300 000 0000">'
+      + '<label for="nota">Nota (opcional)</label><textarea id="nota" rows="2" maxlength="300" placeholder="Algo que debamos saber"></textarea>'
+      + '<div class="err" id="err" role="alert"></div><button class="btn" id="ok" type="button" style="margin-top:12px">Confirmar reserva</button></section>';
+  }
+  $('app').innerHTML = h;
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => elegirServicio(b.dataset.s));
+  if ($('ok')) $('ok').onclick = reservar;
+  pintarMis();
+}
+
+function elegirServicio(id){
+  st.s = st.srv.find(x => x.id === id); st.dia = null; st.h = null;
+  document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === id));
+  $('p2').hidden = false; $('p3').hidden = true; $('horas').innerHTML = '';
+  const hoy = T.hoy(), abre = new Set(st.hor.map(x => x.dia)), n = st.n;
+  let h = '';
+  for (let i = 0; i <= Math.min(n.dias_max, 30); i++) {
+    const d = T.suma(hoy, i), ins = T.inst(d, '12:00'), cerrado = !abre.has(T.dow(d));
+    h += '<button type="button" data-d="' + d + '" aria-pressed="false"' + (cerrado ? ' disabled' : '') + '>' + esc(T.corto(ins).split(' ')[0].replace(',', '')) + '<b>' + Number(d.slice(8)) + '</b>' + esc(T.corto(ins).split(' ').slice(-1)[0]) + '</button>';
+  }
+  $('dias').innerHTML = h;
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => elegirDia(b.dataset.d));
+  (async () => { for (const btn of [...document.querySelectorAll('[data-d]:not(:disabled)')].slice(0, 8)) { if (st.s.id !== id) return; if (await elegirDia(btn.dataset.d)) return; } })();
+  $('p2').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function elegirDia(d){
+  st.dia = d; st.h = null; $('p3').hidden = true;
+  document.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === d));
+  $('horas').innerHTML = '<p class="vacio">Buscando horas…</p>';
+  try { st.horas = await S.horas(slug, st.s.id, d); }
+  catch (e) { $('horas').innerHTML = '<p class="vacio">No pudimos cargar las horas. Intenta de nuevo.</p>'; return 0; }
+  if (d !== st.dia) return 0;
+  $('horas').innerHTML = st.horas.length
+    ? '<div class="horas">' + st.horas.map(x => '<button type="button" data-h="' + esc(x) + '" aria-pressed="false">' + esc(T.hora(x)) + '</button>').join('') + '</div>'
+    : '<p class="vacio">No quedan horas libres este día. Prueba con otro.</p>';
+  document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => elegirHora(b.dataset.h));
+  return st.horas.length;
+}
+
+function elegirHora(x){
+  st.h = x;
+  document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === x));
+  $('res').innerHTML = '<strong>' + esc(st.s.nombre) + '</strong> · ' + T.dur(st.s.duracion_min) + (st.s.precio != null ? ' · ' + esc(T.pesos(st.s.precio)) : '') + '<br>' + esc(T.largo(x)) + ', <strong>' + esc(T.hora(x)) + '</strong>';
+  $('p3').hidden = false; $('err').textContent = '';
+  $('p3').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function reservar(){
+  const b = $('ok'), err = $('err'); err.textContent = ''; b.disabled = true; b.textContent = 'Reservando…';
+  try {
+    const r = await S.reservar({ slug, servicio: st.s.id, inicio: st.h, nombre: $('nom').value, tel: $('tel').value, nota: $('nota').value });
+    const l = misCitas(); l.push({ id: r.id, token: r.token, inicio: r.inicio, servicio: r.servicio, estado: r.estado }); guardaMis(l);
+    exito(r);
+  } catch (e) {
+    err.textContent = e.message || 'No pudimos reservar. Intenta de nuevo.';
+    b.disabled = false; b.textContent = 'Confirmar reserva';
+    if (/hora|disponible|tomada/i.test(err.textContent) && st.dia) elegirDia(st.dia);
+  }
+}
+
+function exito(r){
+  const n = st.n, conf = r.estado === 'confirmada';
+  const txt = 'Hola, soy ' + $('nom').value.trim() + '. Reservé ' + r.servicio + ' para el ' + T.largo(r.inicio) + ' a las ' + T.hora(r.inicio) + '.';
+  const w = wa(n, txt);
+  $('app').innerHTML = '<div class="hero"></div><section class="paso ok"><div class="big">' + (conf ? '✅' : '🕒') + '</div><h2>' + (conf ? '¡Cita confirmada!' : '¡Solicitud enviada!') + '</h2>'
+    + '<p class="vacio">' + (conf ? 'Te esperamos.' : n.nombre + ' confirmará tu cita pronto.') + '</p>'
+    + '<div class="cita"><span class="badge">' + (conf ? 'Confirmada' : 'Pendiente de confirmar') + '</span><p style="margin:10px 0 0"><strong>' + esc(r.servicio) + '</strong> · ' + T.dur(r.duracion_min) + '<br>' + esc(T.largo(r.inicio)) + ', <strong>' + esc(T.hora(r.inicio)) + '</strong>' + (n.direccion ? '<br>📍 ' + esc(n.direccion) : '') + '</p></div>'
+    + (w ? '<a class="btn wa" href="' + esc(w) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>' : '')
+    + '<button class="btn sec" id="otra" type="button">Reservar otra cita</button></section><div id="mis"></div>';
+  $('otra').onclick = pintar; window.scrollTo({ top: 0, behavior: 'smooth' }); pintarMis();
+}
+
+function pintarMis(){
+  const futuras = misCitas().filter(c => new Date(c.inicio) > new Date() && c.estado !== 'cancelada');
+  const box = $('mis'); if (!box) return;
+  if (!futuras.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="mis"><h3>Tus citas en este dispositivo</h3>' + futuras.map(c => '<div class="it"><span><strong>' + esc(c.servicio) + '</strong><br>' + esc(T.corto(c.inicio)) + ' · ' + esc(T.hora(c.inicio)) + '</span><button type="button" data-c="' + esc(c.id) + '">Cancelar</button></div>').join('') + '</div>';
+  box.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Cancelar esta cita?')) return;
+    const c = misCitas().find(x => x.id === b.dataset.c); b.disabled = true;
+    try { await S.cancelarCliente(c.id, c.token); } catch (e) { alert(e.message); b.disabled = false; return; }
+    guardaMis(misCitas().map(x => x.id === c.id ? { ...x, estado: 'cancelada' } : x)); pintarMis();
+    if (st.dia && $('dias')) elegirDia(st.dia);
+  });
+}
+iniciar();
+})();
+</script>
+</body>
+</html>
