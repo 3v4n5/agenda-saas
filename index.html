@@ -40,6 +40,8 @@ h2 b{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--
 .srv button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel)}
 .srv button:hover{border-color:var(--soft)}.srv button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
 .srv small{display:block;color:var(--soft);font-size:14px;margin-top:2px}.srv .p{font-weight:700;white-space:nowrap}
+.profs{display:flex;gap:8px;overflow-x:auto;padding:0 2px 12px}.profs button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border:1.5px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:600}.profs button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--bg))}.profs .av{width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-size:13px;font-weight:800}.profs .av.any{background:var(--line);color:var(--ink)}
+.aviso{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn,#b45309) 14%,var(--bg));font-size:14px}
 .dias{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
 .dias button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;scroll-snap-align:start;width:68px;padding:10px 0;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px;color:var(--soft)}
 .dias button b{display:block;font-size:20px;color:var(--ink);line-height:1.2}
@@ -62,7 +64,7 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--acc) 15%,var(--bg));color:var(--acc)}
 .mis{margin:22px 0}.mis h3{font-size:15px;margin:0 0 8px;color:var(--soft)}
 .mis .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:14px}
-.mis button{all:unset;cursor:pointer;color:var(--bad);font-size:13px;font-weight:600;padding:4px 6px}
+.mis button{all:unset;cursor:pointer;color:var(--bad);font-size:13px;font-weight:600;padding:4px 6px}.mis button.neu{color:var(--acc)}
 footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
 .nodisp{text-align:center;padding:90px 0}
 .demo{background:var(--acc);color:var(--acc-ink);text-align:center;font-size:13px;padding:6px}
@@ -79,14 +81,14 @@ footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
 <footer class="wrap" id="pie"></footer>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=2"></script>
+<script src="store.js?v=3"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slug = new URLSearchParams(location.search).get('n') || (window.CFG && CFG.slug) || 'demo';
 const KM = 'agenda-mis-citas-' + slug;
-const st = { n: null, srv: [], hor: [], s: null, dia: null, horas: [], h: null };
+const st = { n: null, srv: [], hor: [], pros: [], p: 'any', re: null, s: null, dia: null, horas: [], h: null };
 const misCitas = () => { try { return JSON.parse(localStorage.getItem(KM)) || []; } catch { return []; } };
 const guardaMis = l => { try { localStorage.setItem(KM, JSON.stringify(l.slice(-10))); } catch {} };
 const wa = (n, txt) => n.whatsapp ? 'https://wa.me/' + String(n.whatsapp).replace(/\D/g, '') + '?text=' + encodeURIComponent(txt) : '';
@@ -103,7 +105,7 @@ async function iniciar(){
   try {
     const p = await S.publico(slug);
     if (!p.negocio) return noDisp();
-    st.n = p.negocio; st.srv = p.servicios; st.hor = p.horarios;
+    st.n = p.negocio; st.srv = p.servicios; st.hor = p.horarios; st.pros = p.profesionales || [];
   } catch (e) { return noDisp(); }
   const n = st.n;
   document.title = 'Reserva tu cita · ' + n.nombre;
@@ -126,7 +128,7 @@ function pintar(){
     h += '<section class="paso" id="p1"><h2><b>1</b>Elige el servicio</h2><div class="srv">'
       + st.srv.map(s => '<button type="button" data-s="' + esc(s.id) + '" aria-pressed="false"><span class="l">' + (s.foto ? '<img alt="" loading="lazy" src="' + esc(s.foto) + '">' : '') + '<span class="tx"><strong>' + esc(s.nombre) + '</strong><small>' + T.dur(s.duracion_min) + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</small></span></span><span class="p">' + esc(T.pesos(s.precio)) + '</span></button>').join('')
       + '</div></section>'
-      + '<section class="paso" id="p2" hidden><h2><b>2</b>Elige día y hora</h2><div class="dias" id="dias"></div><div id="horas"></div></section>'
+      + '<section class="paso" id="p2" hidden><h2><b>2</b>Elige día y hora</h2><div id="aviso"></div><div class="profs" id="profs"></div><div class="dias" id="dias"></div><div id="horas"></div></section>'
       + '<section class="paso" id="p3" hidden><h2><b>3</b>Tus datos</h2>'
       + '<div class="resumen" id="res"></div>'
       + '<label for="nom">Nombre</label><input id="nom" autocomplete="name" maxlength="80" placeholder="Tu nombre">'
@@ -135,7 +137,7 @@ function pintar(){
       + '<div class="err" id="err" role="alert"></div><button class="btn" id="ok" type="button" style="margin-top:12px">Confirmar reserva</button></section>';
   }
   $('app').innerHTML = h;
-  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => elegirServicio(b.dataset.s));
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (st.re && st.re.s !== b.dataset.s) st.re = null; elegirServicio(b.dataset.s); });
   if ($('ok')) $('ok').onclick = reservar;
   pintarMis();
 }
@@ -144,23 +146,36 @@ function elegirServicio(id){
   st.s = st.srv.find(x => x.id === id); st.dia = null; st.h = null;
   document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === id));
   $('p2').hidden = false; $('p3').hidden = true; $('horas').innerHTML = '';
-  const hoy = T.hoy(), abre = new Set(st.hor.map(x => x.dia)), n = st.n;
+  $('aviso').innerHTML = st.re ? '<div class="aviso">Cambiando tu cita de <strong>' + esc(st.re.servicio) + '</strong> del ' + esc(T.corto(st.re.inicio)) + ' a las ' + esc(T.hora(st.re.inicio)) + '. Elige la nueva hora.</div>' : '';
+  pintarProfs(); pintarDias();
+  $('p2').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function pintarProfs(){
+  const box = $('profs');
+  if (st.pros.length < 2) { st.p = 'any'; box.innerHTML = ''; return; }
+  box.innerHTML = '<button type="button" data-p="any" aria-pressed="' + (st.p === 'any') + '"><span class="av any">★</span>Cualquiera</button>'
+    + st.pros.map(p => '<button type="button" data-p="' + esc(p.id) + '" aria-pressed="' + (st.p === p.id) + '"><span class="av">' + esc(p.nombre.charAt(0).toUpperCase()) + '</span>' + esc(p.nombre) + '</button>').join('');
+  box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { st.p = b.dataset.p; pintarProfs(); pintarDias(); });
+}
+function pintarDias(){
+  const id = st.s.id, hoy = T.hoy(), n = st.n;
+  const filas = st.p === 'any' ? st.hor : st.hor.filter(x => x.prof_id === st.p);
+  const abre = new Set(filas.map(x => x.dia));
   let h = '';
   for (let i = 0; i <= Math.min(n.dias_max, 30); i++) {
     const d = T.suma(hoy, i), ins = T.inst(d, '12:00'), cerrado = !abre.has(T.dow(d));
     h += '<button type="button" data-d="' + d + '" aria-pressed="false"' + (cerrado ? ' disabled' : '') + '>' + esc(T.corto(ins).split(' ')[0].replace(',', '')) + '<b>' + Number(d.slice(8)) + '</b>' + esc(T.corto(ins).split(' ').slice(-1)[0]) + '</button>';
   }
-  $('dias').innerHTML = h;
+  $('dias').innerHTML = h; $('horas').innerHTML = ''; $('p3').hidden = true; st.h = null; st.dia = null;
   document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => elegirDia(b.dataset.d));
   (async () => { for (const btn of [...document.querySelectorAll('[data-d]:not(:disabled)')].slice(0, 8)) { if (st.s.id !== id) return; if (await elegirDia(btn.dataset.d)) return; } })();
-  $('p2').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 async function elegirDia(d){
   st.dia = d; st.h = null; $('p3').hidden = true;
   document.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === d));
   $('horas').innerHTML = '<p class="vacio">Buscando horas…</p>';
-  try { st.horas = await S.horas(slug, st.s.id, d); }
+  try { st.horas = await S.horas(slug, st.s.id, d, st.p); }
   catch (e) { $('horas').innerHTML = '<p class="vacio">No pudimos cargar las horas. Intenta de nuevo.</p>'; return 0; }
   if (d !== st.dia) return 0;
   $('horas').innerHTML = st.horas.length
@@ -173,7 +188,8 @@ async function elegirDia(d){
 function elegirHora(x){
   st.h = x;
   document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === x));
-  $('res').innerHTML = '<strong>' + esc(st.s.nombre) + '</strong> · ' + T.dur(st.s.duracion_min) + (st.s.precio != null ? ' · ' + esc(T.pesos(st.s.precio)) : '') + '<br>' + esc(T.largo(x)) + ', <strong>' + esc(T.hora(x)) + '</strong>';
+  $('res').innerHTML = '<strong>' + esc(st.s.nombre) + '</strong> · ' + T.dur(st.s.duracion_min) + (st.s.precio != null ? ' · ' + esc(T.pesos(st.s.precio)) : '') + '<br>' + esc(T.largo(x)) + ', <strong>' + esc(T.hora(x)) + '</strong>' + (st.p !== 'any' ? '<br>Con <strong>' + esc((st.pros.find(q => q.id === st.p) || {}).nombre || '') + '</strong>' : '');
+  if (st.re) { $('nom').value = st.re.n; $('tel').value = st.re.t; }
   $('p3').hidden = false; $('err').textContent = '';
   $('p3').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -181,8 +197,11 @@ function elegirHora(x){
 async function reservar(){
   const b = $('ok'), err = $('err'); err.textContent = ''; b.disabled = true; b.textContent = 'Reservando…';
   try {
-    const r = await S.reservar({ slug, servicio: st.s.id, inicio: st.h, nombre: $('nom').value, tel: $('tel').value, nota: $('nota').value });
-    const l = misCitas(); l.push({ id: r.id, token: r.token, inicio: r.inicio, servicio: r.servicio, estado: r.estado }); guardaMis(l);
+    const r = await S.reservar({ slug, servicio: st.s.id, inicio: st.h, nombre: $('nom').value, tel: $('tel').value, nota: $('nota').value, prof: st.p });
+    let l = misCitas();
+    if (st.re) { try { await S.cancelarCliente(st.re.id, st.re.token); } catch {} l = l.map(x => x.id === st.re.id ? { ...x, estado: 'cancelada' } : x); }
+    l.push({ id: r.id, token: r.token, inicio: r.inicio, servicio: r.servicio, estado: r.estado, s: st.s.id, n: $('nom').value.trim(), t: $('tel').value.trim(), p: st.p, profNombre: r.prof || '' }); guardaMis(l);
+    const era = st.re; st.re = null; r.cambio = !!era;
     exito(r);
   } catch (e) {
     err.textContent = e.message || 'No pudimos reservar. Intenta de nuevo.';
@@ -195,9 +214,9 @@ function exito(r){
   const n = st.n, conf = r.estado === 'confirmada';
   const txt = 'Hola, soy ' + $('nom').value.trim() + '. Reservé ' + r.servicio + ' para el ' + T.largo(r.inicio) + ' a las ' + T.hora(r.inicio) + '.';
   const w = wa(n, txt);
-  $('app').innerHTML = '<div class="hero"></div><section class="paso ok"><div class="big">' + (conf ? '✅' : '🕒') + '</div><h2>' + (conf ? '¡Cita confirmada!' : '¡Solicitud enviada!') + '</h2>'
+  $('app').innerHTML = '<div class="hero"></div><section class="paso ok"><div class="big">' + (conf ? '✅' : '🕒') + '</div><h2>' + (r.cambio ? '¡Cita cambiada!' : conf ? '¡Cita confirmada!' : '¡Solicitud enviada!') + '</h2>'
     + '<p class="vacio">' + (conf ? 'Te esperamos.' : n.nombre + ' confirmará tu cita pronto.') + '</p>'
-    + '<div class="cita"><span class="badge">' + (conf ? 'Confirmada' : 'Pendiente de confirmar') + '</span><p style="margin:10px 0 0"><strong>' + esc(r.servicio) + '</strong> · ' + T.dur(r.duracion_min) + '<br>' + esc(T.largo(r.inicio)) + ', <strong>' + esc(T.hora(r.inicio)) + '</strong>' + (n.direccion ? '<br>📍 ' + esc(n.direccion) : '') + '</p></div>'
+    + '<div class="cita"><span class="badge">' + (conf ? 'Confirmada' : 'Pendiente de confirmar') + '</span><p style="margin:10px 0 0"><strong>' + esc(r.servicio) + '</strong> · ' + T.dur(r.duracion_min) + (r.prof ? ' · con ' + esc(r.prof) : '') + '<br>' + esc(T.largo(r.inicio)) + ', <strong>' + esc(T.hora(r.inicio)) + '</strong>' + (n.direccion ? '<br>📍 ' + esc(n.direccion) : '') + '</p></div>'
     + (w ? '<a class="btn wa" href="' + esc(w) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>' : '')
     + '<button class="btn sec" id="otra" type="button">Reservar otra cita</button></section><div id="mis"></div>';
   $('otra').onclick = pintar; window.scrollTo({ top: 0, behavior: 'smooth' }); pintarMis();
@@ -207,7 +226,13 @@ function pintarMis(){
   const futuras = misCitas().filter(c => new Date(c.inicio) > new Date() && c.estado !== 'cancelada');
   const box = $('mis'); if (!box) return;
   if (!futuras.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="mis"><h3>Tus citas en este dispositivo</h3>' + futuras.map(c => '<div class="it"><span><strong>' + esc(c.servicio) + '</strong><br>' + esc(T.corto(c.inicio)) + ' · ' + esc(T.hora(c.inicio)) + '</span><button type="button" data-c="' + esc(c.id) + '">Cancelar</button></div>').join('') + '</div>';
+  box.innerHTML = '<div class="mis"><h3>Tus citas en este dispositivo</h3>' + futuras.map(c => '<div class="it"><span><strong>' + esc(c.servicio) + '</strong><br>' + esc(T.corto(c.inicio)) + ' · ' + esc(T.hora(c.inicio)) + (c.profNombre ? ' · ' + esc(c.profNombre) : '') + '</span><span>' + (c.s ? '<button type="button" class="neu" data-r="' + esc(c.id) + '">Cambiar hora</button>' : '') + '<button type="button" data-c="' + esc(c.id) + '">Cancelar</button></span></div>').join('') + '</div>';
+  box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    const c = misCitas().find(x => x.id === b.dataset.r); if (!c) return;
+    st.re = c; st.p = c.p || 'any';
+    if (!$('p2')) pintar();
+    elegirServicio(c.s);
+  });
   box.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
     if (!confirm('¿Cancelar esta cita?')) return;
     const c = misCitas().find(x => x.id === b.dataset.c); b.disabled = true;

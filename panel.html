@@ -40,6 +40,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
 .msg{min-height:1.3em;font-size:14px;margin-top:10px}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}
 .vacio{color:var(--soft);padding:8px 2px}
 .nav-dia{display:flex;align-items:center;gap:8px;margin-bottom:12px}.nav-dia strong{flex:1;text-align:center}.nav-dia strong::first-letter{text-transform:uppercase}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}.chip{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:600;white-space:nowrap}.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .cita{display:flex;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel)}
 .cita .h{flex:none;min-width:64px;font-weight:800;font-size:15px}.cita .h small{display:block;font-weight:500;color:var(--soft)}
 .cita .i{flex:1;min-width:0}.cita .i strong{display:block}.cita .i span{color:var(--soft);font-size:14px;word-break:break-word}
@@ -72,12 +73,12 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=2"></script>
+<script src="store.js?v=3"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app = $('app'), st = { tab: 'agenda', dia: T.hoy(), n: null };
+const app = $('app'), st = { tab: 'agenda', dia: T.hoy(), n: null, pros: [], fp: '', hp: '' };
 const say = (id, t, ok) => { const e = $(id); if (e) { e.textContent = t || ''; e.className = 'msg ' + (t ? (ok ? 'ok' : 'err') : ''); } };
 const telWa = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '57' + d; return d; };
 const CFGslug = (window.CFG && CFG.slug) || 'demo';
@@ -110,14 +111,15 @@ function pantallaLogin(){
 async function iniciar(){
   if (!(await S.sesion())) return pantallaLogin();
   st.n = await S.miNegocio();
+  st.pros = st.n ? await S.profesionales() : [];
   $('salir').hidden = false;
   if (!st.n) return pantallaCrear();
   $('titulo').textContent = st.n.nombre; $('ver').hidden = false; if (st.n.ejemplo) $('demo').hidden = false;
-  const T_ = [['agenda', 'Agenda'], ['servicios', 'Servicios'], ['horario', 'Horario'], ['negocio', 'Mi negocio']];
+  const T_ = [['agenda', 'Agenda'], ['servicios', 'Servicios'], ['equipo', 'Equipo'], ['horario', 'Horario'], ['negocio', 'Mi negocio']];
   $('tabs').hidden = false;
   $('tabs').innerHTML = T_.map(([k, v]) => '<button type="button" role="tab" data-t="' + k + '" aria-selected="' + (k === st.tab) + '">' + v + '</button>').join('');
   $('tabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.tab = b.dataset.t; iniciar(); });
-  ({ agenda: vAgenda, servicios: vServicios, horario: vHorario, negocio: vNegocio })[st.tab]();
+  ({ agenda: vAgenda, servicios: vServicios, equipo: vEquipo, horario: vHorario, negocio: vNegocio })[st.tab]();
 }
 
 function pantallaCrear(){
@@ -136,15 +138,19 @@ function pantallaCrear(){
 
 /* ── agenda ── */
 async function vAgenda(){
-  app.innerHTML = '<div class="nav-dia"><button class="ib" id="ant" type="button">‹</button><strong id="dl"></strong><button class="ib" id="sig" type="button">›</button><button class="ib" id="hoy" type="button">Hoy</button></div><div id="lista"><p class="vacio">Cargando…</p></div><div class="acts"><button class="btn" id="nueva" type="button">+ Cita manual</button></div>';
+  app.innerHTML = '<div class="nav-dia"><button class="ib" id="ant" type="button">‹</button><strong id="dl"></strong><button class="ib" id="sig" type="button">›</button><button class="ib" id="hoy" type="button">Hoy</button></div><div class="chips" id="fp"></div><div id="lista"><p class="vacio">Cargando…</p></div><div class="acts"><button class="btn" id="nueva" type="button">+ Cita manual</button></div>';
   const ins = T.inst(st.dia, '12:00');
   $('dl').textContent = T.largo(ins);
   $('ant').onclick = () => { st.dia = T.suma(st.dia, -1); vAgenda(); };
   $('sig').onclick = () => { st.dia = T.suma(st.dia, 1); vAgenda(); };
   $('hoy').onclick = () => { st.dia = T.hoy(); vAgenda(); };
   $('nueva').onclick = () => dlgCita();
+  const pf = st.pros.filter(x => x.activo);
+  $('fp').innerHTML = pf.length > 1 ? '<button type="button" class="chip" data-f="" aria-pressed="' + !st.fp + '">Todos</button>' + pf.map(x => '<button type="button" class="chip" data-f="' + esc(x.id) + '" aria-pressed="' + (st.fp === x.id) + '">' + esc(x.nombre) + '</button>').join('') : '';
+  $('fp').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { st.fp = b.dataset.f; vAgenda(); });
   let cs = [];
   try { cs = await S.citas(T.inst(st.dia, '00:00'), T.inst(T.suma(st.dia, 1), '00:00')); } catch (e) { $('lista').innerHTML = '<p class="msg err">' + esc(e.message) + '</p>'; return; }
+  if (st.fp) cs = cs.filter(c => c.prof_id === st.fp);
   if (!cs.length) { $('lista').innerHTML = '<p class="vacio">No hay citas este día.</p>'; return; }
   $('lista').innerHTML = cs.map(c => {
     const off = c.estado === 'cancelada' || c.estado === 'no_asistio';
@@ -152,10 +158,12 @@ async function vAgenda(){
     const a = [];
     if (c.estado === 'pendiente') a.push('<button class="btn sm" data-e="confirmada" data-id="' + esc(c.id) + '">Confirmar</button>');
     if (c.estado === 'confirmada') a.push('<button class="btn sm" data-e="completada" data-id="' + esc(c.id) + '">Completada</button><button class="btn sm sec" data-e="no_asistio" data-id="' + esc(c.id) + '">No asistió</button>');
+    if (c.estado === 'pendiente' || c.estado === 'confirmada') a.push('<button class="btn sm sec" data-re="' + esc(c.id) + '">Reagendar</button>');
     if (c.estado === 'pendiente' || c.estado === 'confirmada') a.push('<button class="btn sm bad" data-e="cancelada" data-id="' + esc(c.id) + '">Cancelar</button>');
     if (!off) a.push('<a class="btn sm sec" target="_blank" rel="noopener" href="' + esc(recordar) + '">WhatsApp</a>');
-    return '<div class="cita' + (off ? ' off' : '') + '"><div class="h">' + esc(T.hora(c.inicio)) + '<small>' + T.dur(c.duracion_min) + '</small></div><div class="i"><strong>' + esc(c.cliente_nombre) + '<span class="est ' + esc(c.estado) + '">' + esc(c.estado.replace('_', ' ')) + '</span></strong><span>' + esc(c.servicio_nombre) + ' · ' + esc(c.cliente_tel) + (c.nota ? '<br>“' + esc(c.nota) + '”' : '') + '</span><div class="acts" style="margin-top:8px">' + a.join('') + '</div></div></div>';
+    return '<div class="cita' + (off ? ' off' : '') + '"><div class="h">' + esc(T.hora(c.inicio)) + '<small>' + T.dur(c.duracion_min) + '</small></div><div class="i"><strong>' + esc(c.cliente_nombre) + '<span class="est ' + esc(c.estado) + '">' + esc(c.estado.replace('_', ' ')) + '</span></strong><span>' + esc(c.servicio_nombre) + (c.prof_nombre ? ' · con ' + esc(c.prof_nombre) : '') + ' · ' + esc(c.cliente_tel) + (c.nota ? '<br>“' + esc(c.nota) + '”' : '') + '</span><div class="acts" style="margin-top:8px">' + a.join('') + '</div></div></div>';
   }).join('');
+  $('lista').querySelectorAll('[data-re]').forEach(b => b.onclick = () => dlgReagendar(cs.find(c => c.id === b.dataset.re)));
   $('lista').querySelectorAll('[data-e]').forEach(b => b.onclick = async () => {
     if (b.dataset.e === 'cancelada' && !confirm('¿Cancelar esta cita? El horario quedará libre.')) return;
     b.disabled = true; try { await S.cambiarEstado(b.dataset.id, b.dataset.e); } catch (e) { alert(e.message); }
@@ -168,15 +176,54 @@ async function dlgCita(){
   if (!sv.length) return alert('Primero crea al menos un servicio.');
   const d = document.createElement('dialog');
   d.innerHTML = '<h3 style="margin-top:0">Cita manual</h3><label>Servicio</label><select id="cs">' + sv.map(s => '<option value="' + esc(s.id) + '">' + esc(s.nombre) + ' · ' + T.dur(s.duracion_min) + '</option>').join('') + '</select>'
-    + '<div class="row"><div><label>Día</label><input id="cd" type="date" value="' + st.dia + '"></div><div><label>Hora</label><input id="ch" type="time" step="300" value="09:00"></div></div>'
+    + '' + (st.pros.filter(x => x.activo).length ? '<label>Profesional</label><select id="cp">' + st.pros.filter(x => x.activo).map(x => '<option value="' + esc(x.id) + '"' + (x.id === st.fp ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('') + '</select>' : '') + '<div class="row"><div><label>Día</label><input id="cd" type="date" value="' + st.dia + '"></div><div><label>Hora</label><input id="ch" type="time" step="300" value="09:00"></div></div>'
     + '<label>Nombre</label><input id="cn" maxlength="80"><label>Celular</label><input id="ct" type="tel" maxlength="20"><label>Nota</label><input id="co" maxlength="300">'
     + '<div class="msg" id="cm"></div><div class="acts"><button class="btn" id="cg" type="button">Guardar</button><button class="btn sec" id="cx" type="button">Cerrar</button></div>';
   document.body.appendChild(d); d.showModal();
   $('cx').onclick = () => { d.close(); d.remove(); };
   $('cg').onclick = async () => {
-    try { await S.crearCita({ servicio: $('cs').value, inicio: T.inst($('cd').value, $('ch').value), nombre: $('cn').value.trim(), tel: $('ct').value.trim(), nota: $('co').value.trim() }); d.close(); d.remove(); st.dia = $('cd') ? st.dia : st.dia; vAgenda(); }
+    try { await S.crearCita({ servicio: $('cs').value, inicio: T.inst($('cd').value, $('ch').value), nombre: $('cn').value.trim(), tel: $('ct').value.trim(), nota: $('co').value.trim(), prof: $('cp') ? $('cp').value : undefined }); d.close(); d.remove(); st.dia = $('cd') ? st.dia : st.dia; vAgenda(); }
     catch (e) { say('cm', /cruce|ag_sin_cruces|conflict|exclu/i.test(e.message) ? 'Ese horario se cruza con otra cita.' : e.message); }
   };
+}
+
+function dlgReagendar(c){
+  const f = T.dia(c.inicio), d = document.createElement('dialog');
+  d.innerHTML = '<h3 style="margin-top:0">Reagendar cita</h3><p class="vacio">' + esc(c.cliente_nombre) + ' · ' + esc(c.servicio_nombre) + (c.prof_nombre ? ' · con ' + esc(c.prof_nombre) : '') + '<br>Ahora: ' + esc(T.largo(c.inicio)) + ', ' + esc(T.hora(c.inicio)) + '</p>'
+    + '<div class="row"><div><label>Nuevo día</label><input id="rd" type="date" value="' + f + '"></div><div><label>Nueva hora</label><input id="rh" type="time" step="300" value="' + T.hm(c.inicio) + '"></div></div>'
+    + '<div class="msg" id="rm"></div><div class="acts"><button class="btn" id="rg" type="button">Mover cita</button><button class="btn sec" id="rx" type="button">Cerrar</button></div>';
+  document.body.appendChild(d); d.showModal();
+  $('rx').onclick = () => { d.close(); d.remove(); };
+  $('rg').onclick = async () => {
+    try {
+      const svc = (await S.servicios()).find(s => s.id === c.servicio_id);
+      await S.cambiarEstado(c.id, 'cancelada');
+      try { await S.crearCita({ servicio: c.servicio_id, inicio: T.inst($('rd').value, $('rh').value), nombre: c.cliente_nombre, tel: c.cliente_tel, nota: c.nota, prof: c.prof_id || undefined }); }
+      catch (e) { await S.cambiarEstado(c.id, c.estado); throw e; }
+      d.close(); d.remove(); st.dia = $('rd') ? st.dia : st.dia; vAgenda();
+    } catch (e) { say('rm', /cruce|ag_sin_cruces|conflict|exclu/i.test(e.message) ? 'Ese horario se cruza con otra cita.' : e.message); }
+  };
+}
+
+/* ── equipo ── */
+async function vEquipo(){
+  const l = await S.profesionales();
+  app.innerHTML = '<div class="card lista"><h2>Equipo</h2><p class="vacio">Cada profesional tiene su propia agenda y horario. Con 2 o más, tus clientes pueden elegir con quién reservar o «cualquiera».</p>'
+    + (l.length ? l.map(x => '<div class="it"><div class="t"><strong>' + esc(x.nombre) + (x.activo ? '' : ' (oculto)') + '</strong><small>' + esc(x.cargo || '') + '</small></div><button class="btn sm sec" data-ep="' + esc(x.id) + '">Editar</button></div>').join('') : '<p class="vacio">Aún no tienes profesionales.</p>')
+    + '<div class="acts"><button class="btn" id="np" type="button">+ Agregar profesional</button></div><div class="msg" id="em"></div></div>';
+  $('np').onclick = () => dlgProf(null);
+  app.querySelectorAll('[data-ep]').forEach(b => b.onclick = () => dlgProf(l.find(x => x.id === b.dataset.ep)));
+}
+function dlgProf(x){
+  const d = document.createElement('dialog');
+  d.innerHTML = '<h3 style="margin-top:0">' + (x ? 'Editar' : 'Nuevo') + ' profesional</h3><label>Nombre</label><input id="pn" maxlength="60" value="' + esc(x && x.nombre) + '"><label>Cargo (opcional)</label><input id="pc" maxlength="60" value="' + esc(x && x.cargo) + '">'
+    + '<div class="chk"><input id="pa" type="checkbox"' + (!x || x.activo ? ' checked' : '') + '><label for="pa">Visible para reservar</label></div><div class="msg" id="pm"></div>'
+    + '<div class="acts"><button class="btn" id="pg" type="button">Guardar</button><button class="btn sec" id="px" type="button">Cerrar</button>' + (x ? '<button class="btn bad" id="pb" type="button">Quitar</button>' : '') + '</div>';
+  document.body.appendChild(d); d.showModal();
+  const fin = () => { d.close(); d.remove(); iniciar(); };
+  $('px').onclick = () => { d.close(); d.remove(); };
+  $('pg').onclick = async () => { try { await S.guardarProfesional({ ...(x || {}), nombre: $('pn').value.trim(), cargo: $('pc').value.trim(), activo: $('pa').checked }); fin(); } catch (e) { say('pm', e.message); } };
+  if (x) $('pb').onclick = async () => { if (confirm('¿Quitar a este profesional? Sus citas anteriores se conservan.')) { try { await S.borrarProfesional(x.id); fin(); } catch (e) { say('pm', e.message); } } };
 }
 
 /* ── servicios ── */
@@ -205,11 +252,13 @@ function dlgServicio(s, n){
 
 /* ── horario ── */
 async function vHorario(){
-  const h = await S.horarios(), bl = await S.bloqueos();
+  const pf = st.pros.filter(x => x.activo); if (pf.length && !pf.some(x => x.id === st.hp)) st.hp = pf[0].id; if (!pf.length) st.hp = '';
+  const h = await S.horarios(st.hp || undefined), bl = await S.bloqueos();
   const orden = [1, 2, 3, 4, 5, 6, 0];
-  app.innerHTML = '<div class="card"><h2>Horario semanal</h2><p class="vacio">Puedes poner varios tramos por día (por ejemplo, mañana y tarde). Sin tramos = cerrado.</p><div id="hs"></div><div class="msg" id="hm"></div><div class="acts"><button class="btn" id="hg" type="button">Guardar horario</button></div></div>'
+  app.innerHTML = '<div class="card"><h2>Horario semanal</h2>' + (pf.length > 1 ? '<div class="chips">' + pf.map(x => '<button type="button" class="chip" data-hp="' + esc(x.id) + '" aria-pressed="' + (st.hp === x.id) + '">' + esc(x.nombre) + '</button>').join('') + '</div>' : '') + '<p class="vacio">Puedes poner varios tramos por día (por ejemplo, mañana y tarde). Sin tramos = cerrado.</p><div id="hs"></div><div class="msg" id="hm"></div><div class="acts"><button class="btn" id="hg" type="button">Guardar horario</button></div></div>'
     + '<div class="card lista"><h2>Días libres y bloqueos</h2><p class="vacio">Vacaciones, almuerzo largo, un día cerrado…</p>' + (bl.length ? bl.map(b => '<div class="it"><div class="t"><strong>' + esc(T.corto(b.desde)) + ' ' + esc(T.hora(b.desde)) + ' → ' + esc(T.corto(b.hasta)) + ' ' + esc(T.hora(b.hasta)) + '</strong><small>' + esc(b.motivo || '') + '</small></div><button class="btn sm bad" data-bd="' + esc(b.id) + '">Quitar</button></div>').join('') : '<p class="vacio">Sin bloqueos.</p>')
     + '<div class="row3" style="margin-top:12px"><div><label>Desde</label><input id="bd" type="date" value="' + T.hoy() + '"></div><div><label>Hora</label><input id="bh" type="time" value="00:00"></div><div></div><div><label>Hasta</label><input id="bd2" type="date" value="' + T.hoy() + '"></div><div><label>Hora</label><input id="bh2" type="time" value="23:59"></div><div><label>Motivo</label><input id="bmo" maxlength="80"></div></div><div class="msg" id="bm"></div><div class="acts"><button class="btn" id="bg" type="button">Bloquear</button></div></div>';
+  app.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { st.hp = b.dataset.hp; vHorario(); });
   const rows = {}; orden.forEach(d => rows[d] = h.filter(x => x.dia === d).sort((a, b) => a.desde.localeCompare(b.desde)).map(x => [x.desde, x.hasta]));
   const pinta = () => {
     $('hs').innerHTML = orden.map(d => '<div class="hd"><strong>' + S.DIAS[d] + '</strong><div class="fr">' + (rows[d].length ? rows[d].map((r, i) => '<span class="rg"><input type="time" data-d="' + d + '" data-i="' + i + '" data-k="0" value="' + r[0] + '"> – <input type="time" data-d="' + d + '" data-i="' + i + '" data-k="1" value="' + r[1] + '"><button class="x" type="button" data-q="' + d + '|' + i + '" aria-label="Quitar tramo">×</button></span>').join('') : '<span class="cerrado">Cerrado</span>') + '<button class="btn sm sec" type="button" data-a="' + d + '">+ tramo</button></div></div>').join('');
@@ -221,7 +270,7 @@ async function vHorario(){
   $('hg').onclick = async () => {
     const lista = [];
     for (const d of orden) for (const [a, b] of rows[d]) { if (!a || !b || a >= b) return say('hm', S.DIAS[d] + ': la hora de cierre debe ser mayor que la de apertura.'); lista.push({ dia: d, desde: a, hasta: b }); }
-    try { await S.guardarHorarios(lista); say('hm', 'Horario guardado.', 1); } catch (e) { say('hm', e.message); }
+    try { await S.guardarHorarios(lista, st.hp || undefined); say('hm', 'Horario guardado.', 1); } catch (e) { say('hm', e.message); }
   };
   $('bg').onclick = async () => {
     const a = T.inst($('bd').value, $('bh').value), b = T.inst($('bd2').value, $('bh2').value);

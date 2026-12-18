@@ -52,61 +52,81 @@
   };
 
   /* ─────────── MODO DEMO ─────────── */
-  const KD = 'agenda-demo-v1';
+  const KD = 'agenda-demo-v2';
   const semilla = () => {
-    const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv) => ({ id: 'c' + n, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
+    const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv, pr) => ({ id: 'c' + n, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
     const servicios = [
       { id: 's1', nombre: 'Corte clásico', foto: 'https://images.unsplash.com/photo-1735150949646-f998a2061b82?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Corte con máquina y tijera, lavado incluido.', duracion_min: 30, precio: 25000, activo: true, orden: 0 },
       { id: 's2', nombre: 'Corte + barba', foto: 'https://images.unsplash.com/photo-1673265871836-71ccdd4eabbe?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Corte y perfilado de barba con toalla caliente.', duracion_min: 45, precio: 38000, activo: true, orden: 1 },
       { id: 's3', nombre: 'Barba', foto: 'https://images.unsplash.com/photo-1559453252-1634e4c59f20?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Perfilado y afeitado.', duracion_min: 20, precio: 15000, activo: true, orden: 2 },
     ];
+    const profesionales = [
+      { id: 'p1', nombre: 'Carlos', cargo: 'Barbero senior', activo: true, orden: 0 },
+      { id: 'p2', nombre: 'Andrés', cargo: 'Barbero', activo: true, orden: 1 },
+      { id: 'p3', nombre: 'Mateo', cargo: 'Especialista en barba', activo: true, orden: 2 },
+    ];
     const d1 = T.suma(h, 1);
     return {
       sesion: false,
       negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', logo_url: '', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
-      servicios,
-      horarios: [1, 2, 3, 4, 5, 6].flatMap(d => [{ id: uid(), dia: d, desde: '09:00', hasta: '12:00' }, { id: uid(), dia: d, desde: '14:00', hasta: '18:00' }]),
+      servicios, profesionales,
+      horarios: profesionales.flatMap((p, i) => [1, 2, 3, 4, 5, 6].filter(d => i < 2 || d !== 1).flatMap(d => [{ id: uid(), prof_id: p.id, dia: d, desde: i === 2 ? '10:00' : '09:00', hasta: '12:00' }, { id: uid(), prof_id: p.id, dia: d, desde: '14:00', hasta: i === 2 ? '19:00' : '18:00' }])),
       bloqueos: [],
-      citas: [mk(1, d1, '10:00', 'confirmada', 'Carlos Ruiz', '3101112233', servicios[0]), mk(2, d1, '15:00', 'pendiente', 'Andrés Mejía', '3205556677', servicios[1])],
+      citas: [mk(1, d1, '10:00', 'confirmada', 'Carlos Ruiz', '3101112233', servicios[0], profesionales[0]), mk(2, d1, '15:00', 'pendiente', 'Andrés Mejía', '3205556677', servicios[1], profesionales[1])],
     };
   };
   const leerD = () => { try { return JSON.parse(localStorage.getItem(KD)) || semilla(); } catch { return semilla(); } };
   const guardarD = d => { try { localStorage.setItem(KD, JSON.stringify(d)); } catch { throw new Error('El navegador se quedó sin espacio de prueba.'); } };
   const sinSeg = x => (x || '').slice(0, 5);
 
-  function horasD(d, servicioId, dia) {
-    const n = d.negocio, s = d.servicios.find(x => x.id === servicioId && x.activo); if (!n.publicado || !s) return [];
-    const hoy = T.hoy(); if (dia < hoy || dia > T.suma(hoy, n.dias_max)) return [];
-    const dur = (s.duracion_min + n.descanso_min) * 60000, ms = s.duracion_min * 60000, out = [];
-    for (const h of d.horarios.filter(x => x.dia === T.dow(dia)).sort((a, b) => a.desde.localeCompare(b.desde))) {
+  const profsD = d => (d.profesionales || []).filter(p => p.activo).sort((x, y) => x.orden - y.orden);
+  function horasPro(d, s, dia, pid) {
+    const n = d.negocio, out = [];
+    const dur = (s.duracion_min + n.descanso_min) * 60000, ms = s.duracion_min * 60000;
+    for (const h of d.horarios.filter(x => x.dia === T.dow(dia) && (x.prof_id || null) === (pid || null)).sort((a, b) => a.desde.localeCompare(b.desde))) {
       let t = new Date(T.inst(dia, sinSeg(h.desde))).getTime(); const fin = new Date(T.inst(dia, sinSeg(h.hasta))).getTime();
       while (t + ms <= fin) {
         const a = t, b = t + dur;
         if (a >= Date.now() + n.anticipacion_min * 60000
           && !d.bloqueos.some(x => new Date(x.desde) < b && new Date(x.hasta) > a)
-          && !d.citas.some(c => ACTIVA(c.estado) && new Date(c.inicio) < b && new Date(c.fin) > a)) out.push(new Date(t).toISOString());
+          && !d.citas.some(c => ACTIVA(c.estado) && (c.prof_id || null) === (pid || null) && new Date(c.inicio) < b && new Date(c.fin) > a)) out.push(new Date(t).toISOString());
         t += n.paso_min * 60000;
       }
     }
     return out;
   }
-  function citaD(d, { servicio, inicio, nombre, tel, nota, estado }) {
+  // prof: id concreto, o 'any' / vacío = primero disponible
+  function horasD(d, servicioId, dia, prof) {
+    const n = d.negocio, s = d.servicios.find(x => x.id === servicioId && x.activo); if (!n.publicado || !s) return [];
+    const hoy = T.hoy(); if (dia < hoy || dia > T.suma(hoy, n.dias_max)) return [];
+    const ps = profsD(d);
+    if (!ps.length) return horasPro(d, s, dia, null);
+    const lista = prof && prof !== 'any' ? ps.filter(p => p.id === prof) : ps;
+    return [...new Set(lista.flatMap(p => horasPro(d, s, dia, p.id)))].sort();
+  }
+  const asignarProf = (d, servicioId, inicio, prof) => {
+    const ps = profsD(d); if (!ps.length) return null;
+    const dia = T.dia(inicio), iso = new Date(inicio).toISOString(), s = d.servicios.find(x => x.id === servicioId);
+    const cand = prof && prof !== 'any' ? ps.filter(p => p.id === prof) : ps;
+    return cand.find(p => horasPro(d, s, dia, p.id).includes(iso)) || null;
+  };
+  function citaD(d, { servicio, inicio, nombre, tel, nota, estado, pro }) {
     const s = d.servicios.find(x => x.id === servicio); const ini = new Date(inicio);
-    return { id: uid(), servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + d.negocio.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: String(nota || '').slice(0, 300), estado, token: uid() };
+    return { id: uid(), prof_id: pro ? pro.id : null, prof_nombre: pro ? pro.nombre : '', servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + d.negocio.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: String(nota || '').slice(0, 300), estado, token: uid() };
   }
 
   const demo = {
     modo: 'demo',
-    async publico() { const d = leerD(); return { negocio: d.negocio, servicios: d.servicios.filter(s => s.activo).sort((a, b) => a.orden - b.orden), horarios: d.horarios }; },
-    async horas(slug, servicioId, dia) { return horasD(leerD(), servicioId, dia); },
-    async reservar({ slug, servicio, inicio, nombre, tel, nota }) {
+    async publico() { const d = leerD(); return { negocio: d.negocio, servicios: d.servicios.filter(s => s.activo).sort((a, b) => a.orden - b.orden), horarios: d.horarios, profesionales: profsD(d) }; },
+    async horas(slug, servicioId, dia, prof) { return horasD(leerD(), servicioId, dia, prof); },
+    async reservar({ slug, servicio, inicio, nombre, tel, nota, prof }) {
       const d = leerD(); [nombre, tel] = validar(nombre, tel);
-      const dia = T.dia(inicio);
-      if (!horasD(d, servicio, dia).includes(new Date(inicio).toISOString())) throw new Error('Esa hora ya no está disponible. Elige otra.');
+      const pro = asignarProf(d, servicio, inicio, prof);
+      if (profsD(d).length ? !pro : !horasD(d, servicio, T.dia(inicio)).includes(new Date(inicio).toISOString())) throw new Error('Esa hora ya no está disponible. Elige otra.');
       if (d.citas.filter(c => c.cliente_tel === tel && c.estado === 'pendiente' && new Date(c.inicio) > new Date()).length >= 3) throw new Error('Ya tienes varias citas pendientes con este negocio.');
-      const c = citaD(d, { servicio, inicio, nombre, tel, nota, estado: d.negocio.auto_confirmar ? 'confirmada' : 'pendiente' });
+      const c = citaD(d, { servicio, inicio, nombre, tel, nota, pro, estado: d.negocio.auto_confirmar ? 'confirmada' : 'pendiente' });
       d.citas.push(c); guardarD(d);
-      return { id: c.id, token: c.token, estado: c.estado, inicio: c.inicio, servicio: c.servicio_nombre, duracion_min: c.duracion_min };
+      return { id: c.id, token: c.token, estado: c.estado, inicio: c.inicio, servicio: c.servicio_nombre, duracion_min: c.duracion_min, prof: c.prof_nombre || '' };
     },
     async cancelarCliente(id, token) { const d = leerD(); const c = d.citas.find(x => x.id === id && x.token === token && ACTIVA(x.estado) && new Date(x.inicio) > new Date()); if (!c) return false; c.estado = 'cancelada'; guardarD(d); return true; },
     async sesion() { return leerD().sesion ? { email: 'demo@agenda.local' } : null; },
@@ -123,17 +143,26 @@
       guardarD(d); return x;
     },
     async borrarServicio(id) { const d = leerD(); d.servicios = d.servicios.filter(o => o.id !== id); guardarD(d); },
-    async horarios() { return leerD().horarios; },
-    async guardarHorarios(lista) { const d = leerD(); d.horarios = lista.map(h => ({ id: uid(), dia: h.dia, desde: h.desde, hasta: h.hasta })); guardarD(d); },
+    async horarios(prof) { const h = leerD().horarios; return prof ? h.filter(x => x.prof_id === prof) : h; },
+    async guardarHorarios(lista, prof) { const d = leerD(); d.horarios = d.horarios.filter(x => prof ? x.prof_id !== prof : false).concat(lista.map(h => ({ id: uid(), prof_id: prof || null, dia: h.dia, desde: h.desde, hasta: h.hasta }))); guardarD(d); },
+    async profesionales() { return (leerD().profesionales || []).slice().sort((a, b) => a.orden - b.orden); },
+    async guardarProfesional(p) {
+      const d = leerD(); d.profesionales = d.profesionales || []; const x = { ...p };
+      if (!x.id) { x.id = uid(); x.orden = d.profesionales.length; x.activo = x.activo !== false; d.profesionales.push(x); d.horarios = d.horarios.concat([1, 2, 3, 4, 5].map(dia => ({ id: uid(), prof_id: x.id, dia, desde: '09:00', hasta: '18:00' }))); }
+      else d.profesionales = d.profesionales.map(o => o.id === x.id ? { ...o, ...x } : o);
+      guardarD(d); return x;
+    },
+    async borrarProfesional(id) { const d = leerD(); d.profesionales = d.profesionales.filter(o => o.id !== id); d.horarios = d.horarios.filter(h => h.prof_id !== id); guardarD(d); },
     async bloqueos() { return leerD().bloqueos.filter(b => new Date(b.hasta) > new Date()).sort((a, b) => a.desde.localeCompare(b.desde)); },
     async guardarBloqueo(b) { const d = leerD(); d.bloqueos.push({ id: uid(), ...b }); guardarD(d); },
     async borrarBloqueo(id) { const d = leerD(); d.bloqueos = d.bloqueos.filter(b => b.id !== id); guardarD(d); },
     async citas(desde, hasta) { return leerD().citas.filter(c => c.inicio >= desde && c.inicio < hasta).sort((a, b) => a.inicio.localeCompare(b.inicio)); },
     async cambiarEstado(id, estado) { const d = leerD(); const c = d.citas.find(x => x.id === id); if (c) c.estado = estado; guardarD(d); },
-    async crearCita({ servicio, inicio, nombre, tel, nota }) {
+    async crearCita({ servicio, inicio, nombre, tel, nota, prof }) {
       const d = leerD(); [nombre, tel] = validar(nombre, tel);
-      const c = citaD(d, { servicio, inicio, nombre, tel, nota, estado: 'confirmada' });
-      if (d.citas.some(o => ACTIVA(o.estado) && o.inicio < c.fin && o.fin > c.inicio)) throw new Error('Ese horario se cruza con otra cita.');
+      const pro = prof ? (d.profesionales || []).find(p => p.id === prof) : null;
+      const c = citaD(d, { servicio, inicio, nombre, tel, nota, pro, estado: 'confirmada' });
+      if (d.citas.some(o => ACTIVA(o.estado) && (o.prof_id || null) === (c.prof_id || null) && o.inicio < c.fin && o.fin > c.inicio)) throw new Error('Ese horario se cruza con otra cita.');
       d.citas.push(c); guardarD(d); return c;
     },
     async subirLogo(file) { return aDataUrl(await procesar(file, 320, .8)); },
@@ -183,6 +212,9 @@
         api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id, {}, false)]);
       return { negocio: n, servicios, horarios: horarios.map(h => ({ ...h, desde: sinSeg(h.desde), hasta: sinSeg(h.hasta) })) };
     },
+    async profesionales() { return []; },
+    async guardarProfesional() { throw new Error('Varios profesionales estará disponible en el plan Pro.'); },
+    async borrarProfesional() {},
     async horas(slug, servicioId, dia) { return rpc('ag_horas', { p_slug: slug, p_servicio: servicioId, p_dia: dia }); },
     async reservar({ slug, servicio, inicio, nombre, tel, nota }) {
       return rpc('ag_reservar', { p_slug: slug, p_servicio: servicio, p_inicio: inicio, p_nombre: nombre, p_tel: tel, p_nota: nota || '' });
