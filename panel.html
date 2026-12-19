@@ -75,6 +75,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
 .logoprev{width:72px;height:72px;border-radius:16px;background:var(--panel);border:1px solid var(--line);object-fit:cover;display:grid;place-items:center;overflow:hidden}
 .chk{display:flex;gap:10px;align-items:center;margin-top:12px}.chk input{width:auto}.chk label{margin:0;color:var(--ink);font-size:15px}
 code.url{display:block;word-break:break-all;padding:10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+.sw{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sw button{all:unset;cursor:pointer;width:34px;height:34px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--line)}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}.sw input[type=color]{width:40px;height:34px;padding:0;border:0;background:none}.fts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.fts button{all:unset;cursor:pointer;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel)}.fts button b{display:block;font-size:15px}.fts button small{color:var(--soft)}.fts button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
 .demo{background:var(--acc);color:var(--acc-ink);text-align:center;font-size:13px;padding:6px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:18px;width:min(440px,92vw)}
 dialog::backdrop{background:#0008}
@@ -89,7 +90,7 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=8"></script>
+<script src="store.js?v=9"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -127,7 +128,7 @@ function pantallaLogin(){
 
 async function iniciar(){
   if (!(await S.sesion())) return pantallaLogin();
-  st.n = await S.miNegocio();
+  st.n = await S.miNegocio(); if (st.n) S.util.aplicarMarca(st.n);
   st.pros = st.n ? await S.profesionales() : [];
   $('salir').hidden = false;
   if (!st.n) return pantallaCrear();
@@ -312,13 +313,16 @@ async function vHorario(){
 
 /* ── mi negocio ── */
 function vNegocio(){
-  const n = st.n, url = new URL(S.enlace(n.slug), location.href).href.replace('/panel.html', '/');
+  const n = st.n; st.ap = { c: n.color_marca || '', f: n.fuente || 'moderna' }; const url = new URL(S.enlace(n.slug), location.href).href.replace('/panel.html', '/');
   app.innerHTML = '<div class="card"><h2>Tu enlace para clientes</h2><code class="url" id="lk">' + esc(url) + '</code><div class="acts"><button class="btn sm" id="cp" type="button">Copiar enlace</button><a class="btn sm sec" target="_blank" rel="noopener" href="' + esc('https://wa.me/?text=' + encodeURIComponent('Reserva tu cita en ' + n.nombre + ': ' + url)) + '">Compartir por WhatsApp</a></div></div>'
     + '<div class="card"><h2>Datos del negocio</h2><div style="display:flex;gap:14px;align-items:center"><div class="logoprev" id="lp">' + (n.logo_url ? '<img alt="" src="' + esc(n.logo_url) + '" style="width:100%;height:100%;object-fit:cover">' : '🏷️') + '</div><div><label style="margin-top:0">Logo</label><input id="lg" type="file" accept="image/*"></div></div>'
     + '<label>Nombre</label><input id="a1" maxlength="80" value="' + esc(n.nombre) + '">'
     + '<label>Descripción</label><textarea id="a2" rows="2" maxlength="300">' + esc(n.descripcion) + '</textarea>'
     + '<div class="row"><div><label>Ciudad</label><input id="a3" maxlength="60" value="' + esc(n.ciudad) + '"></div><div><label>Dirección</label><input id="a4" maxlength="120" value="' + esc(n.direccion) + '"></div></div>'
     + '<div class="row"><div><label>Teléfono</label><input id="a5" type="tel" maxlength="20" value="' + esc(n.telefono) + '"></div><div><label>WhatsApp (con 57)</label><input id="a6" type="tel" maxlength="20" value="' + esc(n.whatsapp) + '" placeholder="573001234567"></div></div></div>'
+    + '<div class="card"><h2>Apariencia</h2><label style="margin-top:0">Color de tu marca</label><div class="sw" id="sw">' + S.util.MARCAS.map(m => '<button type="button" data-c="' + m[0] + '" title="' + m[1] + '" style="background:' + m[0] + '" aria-pressed="' + (st.ap.c.toLowerCase() === m[0] ? 'true' : 'false') + '"></button>').join('') + '<input type="color" id="cc" title="Otro color" value="' + (st.ap.c || '#0e7c6b') + '"><button type="button" class="btn sec sm" id="cq">Predeterminado</button></div>'
+    + '<label>Tipografía</label><div class="fts" id="fts">' + Object.entries(S.util.FUENTES).map(([k, f]) => '<button type="button" data-f="' + k + '" aria-pressed="' + (st.ap.f === k ? 'true' : 'false') + '"><b>' + f.n + '</b><small>' + f.d + '</small></button>').join('') + '</div>'
+    + '<p class="vacio" style="margin:10px 0 0">Se ve al instante. Pulsa «Guardar cambios» para aplicarlo a tu página de reservas.</p></div>'
     + '<div class="card"><h2>Reglas de reserva</h2><div class="row3"><div><label>Intervalo entre horas (min)</label><input id="r1" type="number" min="5" max="120" step="5" value="' + esc(n.paso_min) + '"></div><div><label>Descanso entre citas (min)</label><input id="r2" type="number" min="0" max="120" step="5" value="' + esc(n.descanso_min) + '"></div><div><label>Anticipación mínima (min)</label><input id="r3" type="number" min="0" step="15" value="' + esc(n.anticipacion_min) + '"></div></div>'
     + '<div class="row"><div><label>Se puede reservar hasta (días)</label><input id="r4" type="number" min="1" max="120" value="' + esc(n.dias_max) + '"></div><div></div></div>'
     + '<div class="chk"><input id="r5" type="checkbox"' + (n.auto_confirmar ? ' checked' : '') + '><label for="r5">Confirmar las citas automáticamente (si no, las apruebas tú)</label></div>'
@@ -327,10 +331,15 @@ function vNegocio(){
     + '<div class="card"><h2>Zona de peligro</h2><p class="vacio">Borra el negocio, sus servicios y todas sus citas. No se puede deshacer.</p><div class="acts"><button class="btn bad" id="nb" type="button">Borrar negocio</button></div></div>';
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(url); $('cp').textContent = '¡Copiado!'; } catch { prompt('Copia el enlace:', url); } };
   $('lg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const u = await S.subirLogo(f); await S.guardarNegocio({ logo_url: u }); st.n.logo_url = u; $('lp').innerHTML = '<img alt="" src="' + esc(u) + '" style="width:100%;height:100%;object-fit:cover">'; say('nm', 'Logo actualizado.', 1); } catch (er) { say('nm', er.message); } };
+  const pintaAp = () => { S.util.aplicarMarca({ color_marca: st.ap.c, fuente: st.ap.f }); $('sw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!st.ap.c && b.dataset.c === st.ap.c.toLowerCase()))); $('fts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.ap.f))); };
+  $('sw').querySelectorAll('button[data-c]').forEach(b => b.onclick = () => { st.ap.c = b.dataset.c; $('cc').value = b.dataset.c; pintaAp(); });
+  $('cc').oninput = e => { st.ap.c = e.target.value; pintaAp(); };
+  $('cq').onclick = () => { st.ap.c = ''; pintaAp(); };
+  $('fts').querySelectorAll('button').forEach(b => b.onclick = () => { st.ap.f = b.dataset.f; pintaAp(); });
   $('ng').onclick = async () => {
     try {
       st.n = await S.guardarNegocio({ nombre: $('a1').value.trim(), descripcion: $('a2').value.trim(), ciudad: $('a3').value.trim(), direccion: $('a4').value.trim(), telefono: $('a5').value.trim(), whatsapp: $('a6').value.replace(/\D/g, ''),
-        paso_min: Number($('r1').value), descanso_min: Number($('r2').value), anticipacion_min: Number($('r3').value), dias_max: Number($('r4').value), auto_confirmar: $('r5').checked, publicado: $('r6').checked });
+        paso_min: Number($('r1').value), descanso_min: Number($('r2').value), anticipacion_min: Number($('r3').value), dias_max: Number($('r4').value), auto_confirmar: $('r5').checked, publicado: $('r6').checked, color_marca: st.ap.c, fuente: st.ap.f });
       $('titulo').textContent = st.n.nombre; say('nm', 'Cambios guardados.', 1);
     } catch (e) { say('nm', e.message); }
   };

@@ -82,7 +82,7 @@ footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
 <footer class="wrap" id="pie"></footer>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=8"></script>
+<script src="store.js?v=9"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -108,7 +108,7 @@ async function iniciar(){
     if (!p.negocio) return noDisp();
     st.n = p.negocio; st.srv = p.servicios; st.hor = p.horarios; st.pros = p.profesionales || [];
   } catch (e) { return noDisp(); }
-  const n = st.n;
+  const n = st.n; S.util.aplicarMarca(n);
   document.title = 'Reserva tu cita · ' + n.nombre;
   $('hNombre').textContent = n.nombre;
   $('logo').innerHTML = n.logo_url ? '<img alt="" src="' + esc(n.logo_url) + '">' : esc((n.nombre || '·').trim().charAt(0).toUpperCase());

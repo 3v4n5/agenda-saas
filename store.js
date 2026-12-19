@@ -83,7 +83,7 @@
     const d1 = T.suma(h, 1);
     return {
       sesion: false,
-      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', logo_url: logoBarber(), portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
+      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', logo_url: logoBarber(), portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', color_marca: '', fuente: 'moderna', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
       servicios, profesionales,
       horarios: profesionales.flatMap((p, i) => [1, 2, 3, 4, 5, 6].filter(d => i < 2 || d !== 1).flatMap(d => [{ id: uid(), prof_id: p.id, dia: d, desde: i === 2 ? '10:00' : '09:00', hasta: '12:00' }, { id: uid(), prof_id: p.id, dia: d, desde: '14:00', hasta: i === 2 ? '19:00' : '18:00' }])),
       bloqueos: [],
@@ -304,5 +304,40 @@
   };
 
   window.Store = SB ? sb : demo;
-  window.Store.T = T; window.Store.DIAS = DIAS; window.Store.util = { slugify, num, avatar, logoBarber };
+
+  const MARCAS = [['#0e7c6b','Verde azulado'],['#1d4ed8','Azul'],['#7c3aed','Violeta'],['#db2777','Rosa'],['#dc2626','Rojo'],['#ea580c','Naranja'],['#a16207','Dorado'],['#3f3f46','Grafito']];
+  const FUENTES = {
+    moderna: { n: 'Moderna', d: 'Limpia, del sistema' },
+    elegante: { n: 'Elegante', d: 'Títulos con serif', h: 'Playfair Display', b: 'Inter', g: 'Playfair+Display:wght@600;800&family=Inter:wght@400;500;600;700;800' },
+    deportiva: { n: 'Deportiva', d: 'Fuerte y compacta', h: 'Oswald', b: 'Inter', g: 'Oswald:wght@500;700&family=Inter:wght@400;500;600;700;800' },
+    clasica: { n: 'Clásica', d: 'Serif tradicional', h: 'Merriweather', b: 'Merriweather', g: 'Merriweather:wght@400;700;900' }
+  };
+  function rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  function hex(a) { return '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); }
+  function lum(a) { const f = a.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; }
+  function contr(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function mezcla(a, b, p) { return a.map((v, i) => v + (b[i] - v) * p); }
+  function coloresMarca(h) {
+    const base = rgb(h), blanco = [255, 255, 255], negro = [0, 0, 0], fondoOsc = [15, 18, 20];
+    let l = base; for (let p = 0; contr(l, blanco) < 4.5 && p < 1; p += 0.04) l = mezcla(base, negro, p);
+    let d = base; for (let p = 0; contr(d, fondoOsc) < 5 && p < 1; p += 0.04) d = mezcla(base, blanco, p);
+    const ink = c => contr(c, blanco) >= contr(c, [17, 17, 17]) ? '#ffffff' : '#111111';
+    return { l: hex(l), d: hex(d), il: ink(l), id: ink(d) };
+  }
+  function aplicarMarca(n) {
+    n = n || {};
+    let st = document.getElementById('marca-css');
+    if (!st) { st = document.createElement('style'); st.id = 'marca-css'; document.head.appendChild(st); }
+    let css = '';
+    if (/^#[0-9a-f]{6}$/i.test(n.color_marca || '')) { const c = coloresMarca(n.color_marca); css += ':root{--acc:light-dark(' + c.l + ',' + c.d + ');--acc-ink:light-dark(' + c.il + ',' + c.id + ')}'; }
+    const f = FUENTES[n.fuente];
+    if (f && f.g) {
+      let lk = document.getElementById('marca-font');
+      if (!lk) { lk = document.createElement('link'); lk.id = 'marca-font'; lk.rel = 'stylesheet'; document.head.appendChild(lk); }
+      lk.href = 'https://fonts.googleapis.com/css2?family=' + f.g + '&display=swap';
+      css += "body,input,select,textarea{font-family:'" + f.b + "',system-ui,sans-serif}h1,h2,h3{font-family:'" + f.h + "',Georgia,serif}";
+    }
+    st.textContent = css;
+  }
+  window.Store.T = T; window.Store.DIAS = DIAS; window.Store.util = { slugify, num, avatar, logoBarber, aplicarMarca, MARCAS, FUENTES };
 })();

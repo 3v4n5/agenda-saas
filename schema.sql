@@ -12,6 +12,7 @@ create table if not exists public.ag_negocios (
   nombre text not null default '',
   descripcion text default '', ciudad text default '', direccion text default '',
   telefono text default '', whatsapp text default '', logo_url text default '',
+  color_marca text not null default '', fuente text not null default 'moderna',
   zona text not null default 'America/Bogota',
   paso_min int not null default 30 check (paso_min between 5 and 120),
   descanso_min int not null default 0 check (descanso_min between 0 and 120),
@@ -21,6 +22,10 @@ create table if not exists public.ag_negocios (
   publicado boolean not null default true,
   creado timestamptz not null default now()
 );
+-- Apariencia (si la tabla ya existía)
+alter table public.ag_negocios add column if not exists color_marca text not null default '';
+alter table public.ag_negocios add column if not exists fuente text not null default 'moderna';
+
 
 create table if not exists public.ag_servicios (
   id uuid primary key default gen_random_uuid(),
