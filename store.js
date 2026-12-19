@@ -155,9 +155,23 @@
       return { id: c.id, token: c.token, estado: c.estado, inicio: c.inicio, servicio: c.servicio_nombre, duracion_min: c.duracion_min, prof: c.prof_nombre || '' };
     },
     async cancelarCliente(id, token) { const d = leerD(); const c = d.citas.find(x => x.id === id && x.token === token && ACTIVA(x.estado) && new Date(x.inicio) > new Date()); if (!c) return false; c.estado = 'cancelada'; guardarD(d); return true; },
-    async sesion() { return leerD().sesion ? { email: 'demo@agenda.local' } : null; },
-    async entrar() { const d = leerD(); d.sesion = true; guardarD(d); return { email: 'demo@agenda.local' }; },
+    async sesion() { const d = leerD(); return d.sesion ? { email: d.sesionEmail || 'demo@agenda.local' } : null; },
+    async entrar(email) { const d = leerD(); d.sesion = true; d.sesionEmail = String(email || '').trim().toLowerCase() || 'demo@agenda.local'; guardarD(d); return { email: d.sesionEmail }; },
     async salir() { const d = leerD(); d.sesion = false; guardarD(d); },
+    // Rol: si el correo con que entró está asignado a un profesional, solo ve lo suyo
+    async registrar(email) { return { confirmar: false, email, demo: true }; },
+    async recuperar() { return true; },
+    async rol() { const d = leerD(); const e = (d.equipo || []).find(x => x.email === d.sesionEmail); const p = e && (d.profesionales || []).find(x => x.id === e.prof_id); return p ? { rol: 'staff', prof_id: p.id, prof_nombre: p.nombre } : { rol: 'dueno' }; },
+    async equipo() { return (leerD().equipo || []).slice(); },
+    async guardarEquipo(profId, email) {
+      const d = leerD(); d.equipo = (d.equipo || []).filter(x => x.prof_id !== profId); email = String(email || '').trim().toLowerCase();
+      if (email) {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Escribe un correo válido.');
+        if (d.equipo.some(x => x.email === email)) throw new Error('Ese correo ya está asignado a otro profesional.');
+        d.equipo.push({ id: uid(), prof_id: profId, email });
+      }
+      guardarD(d);
+    },
     async miNegocio() { return leerD().negocio; },
     async guardarNegocio(n) { const d = leerD(); d.negocio = { ...d.negocio, ...n }; guardarD(d); return d.negocio; },
     async borrarNegocio() { localStorage.removeItem(KD); },
@@ -169,9 +183,9 @@
       guardarD(d); return x;
     },
     async borrarServicio(id) { const d = leerD(); d.servicios = d.servicios.filter(o => o.id !== id); guardarD(d); },
-    async horarios(prof) { const h = leerD().horarios; return prof ? h.filter(x => x.prof_id === prof) : h; },
-    async guardarHorarios(lista, prof) { const d = leerD(); d.horarios = d.horarios.filter(x => prof ? x.prof_id !== prof : false).concat(lista.map(h => ({ id: uid(), prof_id: prof || null, dia: h.dia, desde: h.desde, hasta: h.hasta }))); guardarD(d); },
-    async profesionales() { return (leerD().profesionales || []).slice().sort((a, b) => a.orden - b.orden); },
+    async horarios(prof) { const r = await demo.rol(); let h = leerD().horarios; if (r.rol === 'staff') { h = h.filter(x => x.prof_id === r.prof_id); prof = r.prof_id; } return prof ? h.filter(x => x.prof_id === prof) : h; },
+    async guardarHorarios(lista, prof) { const r = await demo.rol(); if (r.rol === 'staff') prof = r.prof_id; const d = leerD(); d.horarios = d.horarios.filter(x => prof ? x.prof_id !== prof : false).concat(lista.map(h => ({ id: uid(), prof_id: prof || null, dia: h.dia, desde: h.desde, hasta: h.hasta }))); guardarD(d); },
+    async profesionales() { const r = await demo.rol(); return (leerD().profesionales || []).filter(p => r.rol !== 'staff' || p.id === r.prof_id).sort((a, b) => a.orden - b.orden); },
     async guardarProfesional(p) {
       const d = leerD(); d.profesionales = d.profesionales || []; const x = { ...p };
       if (!x.id) { x.id = uid(); x.orden = d.profesionales.length; x.activo = x.activo !== false; d.profesionales.push(x); d.horarios = d.horarios.concat([1, 2, 3, 4, 5].map(dia => ({ id: uid(), prof_id: x.id, dia, desde: '09:00', hasta: '18:00' }))); }
@@ -179,13 +193,14 @@
       guardarD(d); return x;
     },
     async borrarProfesional(id) { const d = leerD(); d.profesionales = d.profesionales.filter(o => o.id !== id); d.horarios = d.horarios.filter(h => h.prof_id !== id); guardarD(d); },
-    async bloqueos() { return leerD().bloqueos.filter(b => new Date(b.hasta) > new Date()).sort((a, b) => a.desde.localeCompare(b.desde)); },
-    async guardarBloqueo(b) { const d = leerD(); d.bloqueos.push({ id: uid(), ...b }); guardarD(d); },
-    async borrarBloqueo(id) { const d = leerD(); d.bloqueos = d.bloqueos.filter(b => b.id !== id); guardarD(d); },
-    async citas(desde, hasta) { return leerD().citas.filter(c => c.inicio >= desde && c.inicio < hasta).sort((a, b) => a.inicio.localeCompare(b.inicio)); },
-    async cambiarEstado(id, estado) { const d = leerD(); const c = d.citas.find(x => x.id === id); if (c) c.estado = estado; guardarD(d); },
+    async bloqueos() { const r = await demo.rol(); return leerD().bloqueos.filter(b => new Date(b.hasta) > new Date() && (r.rol !== 'staff' || !b.prof_id || b.prof_id === r.prof_id)).sort((a, b) => a.desde.localeCompare(b.desde)); },
+    async guardarBloqueo(b) { const r = await demo.rol(); const d = leerD(); d.bloqueos.push({ id: uid(), ...b, prof_id: r.rol === 'staff' ? r.prof_id : (b.prof_id || null) }); guardarD(d); },
+    async borrarBloqueo(id) { const r = await demo.rol(); const d = leerD(); d.bloqueos = d.bloqueos.filter(b => b.id !== id || (r.rol === 'staff' && b.prof_id !== r.prof_id)); guardarD(d); },
+    async citas(desde, hasta) { const r = await demo.rol(); return leerD().citas.filter(c => c.inicio >= desde && c.inicio < hasta && (r.rol !== 'staff' || c.prof_id === r.prof_id)).sort((a, b) => a.inicio.localeCompare(b.inicio)); },
+    async cambiarEstado(id, estado) { const r = await demo.rol(); const d = leerD(); const c = d.citas.find(x => x.id === id && (r.rol !== 'staff' || x.prof_id === r.prof_id)); if (c) c.estado = estado; guardarD(d); },
     async crearCita({ servicio, inicio, nombre, tel, nota, prof, forzar }) {
       const d = leerD(); [nombre, tel] = validar(nombre, tel);
+      const r = await demo.rol(); if (r.rol === 'staff') prof = r.prof_id;
       const ps = profsD(d); const pro = ps.length ? (ps.find(p => p.id === prof) || ps[0]) : null;
       const s = d.servicios.find(x => x.id === servicio); if (!s) throw new Error('Servicio no encontrado.');
       revisarManual({ n: d.negocio, s, ini: new Date(inicio), pid: pro ? pro.id : null, citas: d.citas, horarios: d.horarios, bloqueos: d.bloqueos, forzar });
@@ -205,7 +220,7 @@
   const traducir = m => ({
     'Invalid login credentials': 'Correo o contraseña incorrectos.',
     'Email not confirmed': 'Falta confirmar tu correo. Revisa tu bandeja de entrada.',
-  }[m] || (/ag_sin_cruces|exclusion/i.test(m) ? 'Ese horario se cruza con otra cita.' : m));
+  }[m] || (/ag_sin_cruces|exclusion/i.test(m) ? 'Ese horario se cruza con otra cita.' : /ag_equipo_email|duplicate key/i.test(m) ? 'Ese correo ya está asignado a otro profesional.' : m));
   async function falla(r) {
     let m = ''; try { const j = await r.json(); m = j.msg || j.message || j.error_description || j.error || ''; } catch {}
     throw new Error(traducir(m) || 'Error ' + r.status);
@@ -227,6 +242,7 @@
   const rpc = (fn, args, auth = false) => api('/rest/v1/rpc/' + fn, { method: 'POST', headers: J, body: JSON.stringify(args) }, auth);
   const pub = p => `${base}/storage/v1/object/public/ag-fotos/${p}`;
   let miN = null;
+  let rolC = null;
   const mio = async () => { const n = await sb.miNegocio(); if (!n) throw new Error('Primero crea tu negocio.'); return n; };
 
   const sb = {
@@ -261,12 +277,37 @@
     async sesion() { if (!ses) return null; if (ses.expires_at && ses.expires_at * 1000 < Date.now() + 30000 && !(await refrescar())) return null; return ses ? { email: ses.user?.email || '' } : null; },
     async entrar(email, pass) {
       const r = await fetch(base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass }) });
-      if (!r.ok) await falla(r); guardarSes(await r.json()); miN = null; return { email };
+      if (!r.ok) await falla(r); guardarSes(await r.json()); miN = null; rolC = null; return { email };
     },
-    async salir() { try { await api('/auth/v1/logout', { method: 'POST' }); } catch {} guardarSes(null); miN = null; },
+    async salir() { try { await api('/auth/v1/logout', { method: 'POST' }); } catch {} guardarSes(null); miN = null; rolC = null; },
+    async registrar(email, pass) {
+      const r = await fetch(base + '/auth/v1/signup', { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass, email_redirect_to: location.origin + location.pathname }) });
+      if (!r.ok) await falla(r); const j = await r.json();
+      if (j.access_token) { guardarSes(j); miN = null; rolC = null; return { confirmar: false, email }; }
+      return { confirmar: true, email };
+    },
+    async recuperar(email) {
+      const r = await fetch(base + '/auth/v1/recover', { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email }) });
+      if (!r.ok) await falla(r); return true;
+    },
+    // 'dueno' | 'staff' (profesional con su propio usuario) | null (usuario nuevo sin negocio). Sin equipo.sql instalado se comporta como dueño.
+    async rol() {
+      if (rolC) return rolC;
+      try { rolC = (await api('/rest/v1/rpc/ag_mi_rol', { method: 'POST', headers: J, body: '{}' })) || { rol: null }; } catch { rolC = { rol: 'dueno' }; }
+      return rolC;
+    },
+    async equipo() { const n = await mio(); return api('/rest/v1/ag_equipo?select=*&negocio_id=eq.' + n.id); },
+    async guardarEquipo(profId, email) {
+      const n = await mio(); email = String(email || '').trim().toLowerCase();
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Escribe un correo válido.');
+      await api('/rest/v1/ag_equipo?prof_id=eq.' + profId, { method: 'DELETE' });
+      if (email) await api('/rest/v1/ag_equipo', { method: 'POST', headers: J, body: JSON.stringify({ negocio_id: n.id, prof_id: profId, email }) });
+    },
     async miNegocio() {
       if (miN) return miN;
       const u = ses?.user?.id; if (!u) throw new Error('Sin sesión');
+      const r = await sb.rol();
+      if (r.rol === 'staff') { miN = (await api('/rest/v1/ag_negocios?select=*&id=eq.' + r.negocio_id + '&limit=1'))[0] || null; return miN; }
       miN = (await api('/rest/v1/ag_negocios?select=*&user_id=eq.' + u + '&limit=1'))[0] || null; return miN;
     },
     async guardarNegocio(n) {
@@ -297,7 +338,7 @@
       if (lista.length) await api('/rest/v1/ag_horarios', { method: 'POST', headers: J, body: JSON.stringify(lista.map(h => ({ negocio_id: n.id, prof_id: prof, dia: h.dia, desde: h.desde, hasta: h.hasta }))) });
     },
     async bloqueos() { const n = await mio(); return api('/rest/v1/ag_bloqueos?select=*&order=desde.asc&hasta=gt.' + encodeURIComponent(new Date().toISOString()) + '&negocio_id=eq.' + n.id); },
-    async guardarBloqueo(b) { const n = await mio(); await api('/rest/v1/ag_bloqueos', { method: 'POST', headers: J, body: JSON.stringify({ negocio_id: n.id, ...b }) }); },
+    async guardarBloqueo(b) { const n = await mio(); const r = await sb.rol(); await api('/rest/v1/ag_bloqueos', { method: 'POST', headers: J, body: JSON.stringify({ negocio_id: n.id, ...b, prof_id: r.rol === 'staff' ? r.prof_id : (b.prof_id || null) }) }); },
     async borrarBloqueo(id) { await api('/rest/v1/ag_bloqueos?id=eq.' + id, { method: 'DELETE' }); },
     async citas(desde, hasta) { const n = await mio(); return api('/rest/v1/ag_citas?select=*&order=inicio.asc&negocio_id=eq.' + n.id + '&inicio=gte.' + encodeURIComponent(desde) + '&inicio=lt.' + encodeURIComponent(hasta)); },
     async cambiarEstado(id, estado) { await api('/rest/v1/ag_citas?id=eq.' + id, { method: 'PATCH', headers: J, body: JSON.stringify({ estado }) }); },

@@ -91,13 +91,13 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><div id="vig" class="vig" hidden></div><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=11"></script>
+<script src="store.js?v=12"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
 const avP = x => (x && x.foto) || S.util.avatar((x && (x.id || x.nombre)) || 'x');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app = $('app'), st = { tab: 'agenda', dia: T.hoy(), n: null, pros: [], fp: '', hp: '' };
+const app = $('app'), st = { tab: 'agenda', dia: T.hoy(), n: null, pros: [], fp: '', hp: '', rol: { rol: 'dueno' }, eq: [] };
 const say = (id, t, ok) => { const e = $(id); if (e) { e.textContent = t || ''; e.className = 'msg ' + (t ? (ok ? 'ok' : 'err') : ''); } };
 const telWa = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '57' + d; return d; };
 const CFGslug = (window.CFG && CFG.slug) || 'demo';
@@ -113,18 +113,29 @@ $('salir').onclick = async () => { await S.salir(); location.reload(); };
 $('ver').onclick = () => { if (st.n) window.open(S.enlace(st.n.slug), '_blank'); };
 
 /* ── acceso ── */
-function pantallaLogin(){
+function pantallaLogin(modo){
+  const nuevo = modo === 'nuevo';
   $('tabs').hidden = true; $('salir').hidden = true; $('ver').hidden = true; $('titulo').textContent = 'Panel';
-  app.innerHTML = '<div class="card login"><h2>Entrar a tu panel</h2><p class="vacio">Gestiona citas, servicios y horarios.</p>'
+  app.innerHTML = '<div class="card login"><h2>' + (nuevo ? 'Crear mi cuenta' : 'Entrar a tu panel') + '</h2><p class="vacio">' + (nuevo ? 'Para profesionales del equipo: usa el mismo correo que te registró el dueño del negocio.' : 'Gestiona citas, servicios y horarios.') + '</p>'
     + '<label for="em">Correo</label><input id="em" type="email" autocomplete="username">'
-    + '<label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password">'
-    + '<div class="msg" id="m"></div><div class="acts"><button class="btn" id="go" type="button" style="flex:1">Entrar</button></div></div>';
+    + '<label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="' + (nuevo ? 'new-password' : 'current-password') + '"' + (nuevo ? ' minlength="8"' : '') + '>'
+    + '<div class="msg" id="m"></div><div class="acts"><button class="btn" id="go" type="button" style="flex:1">' + (nuevo ? 'Crear cuenta' : 'Entrar') + '</button></div>'
+    + '<div class="acts" style="margin-top:8px;gap:14px"><button class="btn sm sec" id="alt" type="button">' + (nuevo ? 'Ya tengo cuenta' : 'Soy del equipo: crear mi cuenta') + '</button>' + (nuevo ? '' : '<button class="btn sm sec" id="rec" type="button">Olvidé mi contraseña</button>') + '</div></div>';
   const go = async () => {
     const b = $('go'); b.disabled = true; say('m', '');
-    try { await S.entrar($('em').value.trim(), $('pw').value); iniciar(); }
-    catch (e) { say('m', e.message || 'No pudimos entrar.'); b.disabled = false; }
+    try {
+      const em = $('em').value.trim(), pw = $('pw').value;
+      if (nuevo) {
+        if (pw.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+        const r = await S.registrar(em, pw);
+        if (r.confirmar) { say('m', 'Te enviamos un correo para confirmar tu cuenta. Confírmalo y luego entra aquí.', 1); b.disabled = false; return; }
+      } else await S.entrar(em, pw);
+      iniciar();
+    } catch (e) { say('m', e.message || 'No pudimos entrar.'); b.disabled = false; }
   };
   $('go').onclick = go; $('pw').onkeydown = e => e.key === 'Enter' && go();
+  $('alt').onclick = () => pantallaLogin(nuevo ? '' : 'nuevo');
+  if ($('rec')) $('rec').onclick = async () => { const em = $('em').value.trim(); if (!em) return say('m', 'Escribe tu correo y vuelve a pulsar.'); try { await S.recuperar(em); say('m', 'Si el correo existe, te enviamos un enlace para cambiar la contraseña.', 1); } catch (e) { say('m', e.message); } };
 }
 
 function pintarVig(n) {
@@ -136,22 +147,30 @@ function pintarVig(n) {
 }
 async function iniciar(){
   if (!(await S.sesion())) return pantallaLogin();
+  st.rol = await S.rol(); const staff = st.rol.rol === 'staff';
   st.n = await S.miNegocio(); if (st.n) S.util.aplicarMarca(st.n);
   st.pros = st.n ? await S.profesionales() : [];
   $('salir').hidden = false;
-  if (!st.n) return pantallaCrear();
-  pintarVig(st.n); $('titulo').textContent = st.n.nombre; $('ver').hidden = false; if (st.n.ejemplo) $('demo').hidden = false;
+  if (!st.n) return staff ? pantallaSinAcceso() : pantallaCrear();
+  if (staff) { $('vig').hidden = true; $('titulo').textContent = st.rol.prof_nombre + ' · ' + st.n.nombre; $('ver').hidden = true; if (!['agenda', 'horario'].includes(st.tab)) st.tab = 'agenda'; }
+  else { pintarVig(st.n); $('titulo').textContent = st.n.nombre; $('ver').hidden = false; if (st.n.ejemplo) $('demo').hidden = false; }
   const ico = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
   const T_ = [['agenda', 'Agenda', ico('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')],
     ['servicios', 'Servicios', ico('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.100 15.900M14.500 14.500 20 20M8.100 8.100 12 12"/>')],
     ['equipo', 'Equipo', ico('<circle cx="9" cy="8" r="3.500"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.500"/><path d="M18 14c2.500.3 4 2 4 5"/>')],
     ['horario', 'Horario', ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
     ['negocio', 'Mi negocio', ico('<path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>')]];
+  const T2 = staff ? T_.filter(t => t[0] === 'agenda' || t[0] === 'horario') : T_;
   const hl = $('hlogo'); if (st.n.logo_url) { hl.src = st.n.logo_url; hl.hidden = false; } else hl.hidden = true;
   $('tabs').hidden = false;
-  $('tabs').innerHTML = T_.map(([k, v, i]) => '<button type="button" role="tab" data-t="' + k + '" aria-selected="' + (k === st.tab) + '">' + i + (k === 'negocio' ? '<span class="lg">' + v + '</span><span class="cor">Negocio</span>' : '<span>' + v + '</span>') + '</button>').join('');
+  $('tabs').innerHTML = T2.map(([k, v, i]) => '<button type="button" role="tab" data-t="' + k + '" aria-selected="' + (k === st.tab) + '">' + i + (k === 'negocio' ? '<span class="lg">' + v + '</span><span class="cor">Negocio</span>' : '<span>' + v + '</span>') + '</button>').join('');
   $('tabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.tab = b.dataset.t; iniciar(); });
   ({ agenda: vAgenda, servicios: vServicios, equipo: vEquipo, horario: vHorario, negocio: vNegocio })[st.tab]();
+}
+
+function pantallaSinAcceso(){
+  $('tabs').hidden = true;
+  app.innerHTML = '<div class="card"><h2>Sin acceso</h2><p class="vacio">Este correo no está asignado a ningún negocio. Pídele al dueño que lo agregue en Equipo.</p></div>';
 }
 
 function pantallaCrear(){
@@ -253,9 +272,10 @@ function dlgReagendar(c){
 
 /* ── equipo ── */
 async function vEquipo(){
-  const l = await S.profesionales();
-  app.innerHTML = '<div class="card lista"><h2>Equipo</h2><p class="vacio">Cada profesional tiene su propia agenda y horario. Con 2 o más, tus clientes pueden elegir con quién reservar o «cualquiera».</p>'
-    + (l.length ? l.map(x => '<div class="it"><img class="av44" alt="" src="' + esc(avP(x)) + '"><div class="t"><strong>' + esc(x.nombre) + (x.activo ? '' : ' (oculto)') + '</strong><small>' + esc(x.cargo || '') + '</small></div><button class="btn sm sec" data-ep="' + esc(x.id) + '">Editar</button></div>').join('') : '<p class="vacio">Aún no tienes profesionales.</p>')
+  const l = await S.profesionales(); st.eq = await S.equipo().catch(() => []);
+  const mail = id => (st.eq.find(e => e.prof_id === id) || {}).email || '';
+  app.innerHTML = '<div class="card lista"><h2>Equipo</h2><p class="vacio">Cada profesional tiene su propia agenda y horario. Con 2 o más, tus clientes pueden elegir con quién reservar o «cualquiera». Si le pones un correo, cada profesional puede entrar a este mismo panel y ver solo su propia agenda.</p>'
+    + (l.length ? l.map(x => '<div class="it"><img class="av44" alt="" src="' + esc(avP(x)) + '"><div class="t"><strong>' + esc(x.nombre) + (x.activo ? '' : ' (oculto)') + '</strong><small>' + esc(x.cargo || '') + '</small><small>' + (mail(x.id) ? '🔑 Entra con ' + esc(mail(x.id)) : 'Sin acceso propio') + '</small></div><button class="btn sm sec" data-ep="' + esc(x.id) + '">Editar</button></div>').join('') : '<p class="vacio">Aún no tienes profesionales.</p>')
     + '<div class="acts"><button class="btn" id="np" type="button">+ Agregar profesional</button></div><div class="msg" id="em"></div></div>';
   $('np').onclick = () => dlgProf(null);
   app.querySelectorAll('[data-ep]').forEach(b => b.onclick = () => dlgProf(l.find(x => x.id === b.dataset.ep)));
@@ -263,6 +283,7 @@ async function vEquipo(){
 function dlgProf(x){
   const d = document.createElement('dialog'); let foto = (x && x.foto) || '';
   d.innerHTML = '<h3 style="margin-top:0">' + (x ? 'Editar' : 'Nuevo') + ' profesional</h3><div style="display:flex;gap:14px;align-items:center"><img class="av72" id="pf" alt="" src="' + esc(avP(x || { nombre: 'nuevo' })) + '"><div><input id="pfi" type="file" accept="image/*" hidden><button class="btn sm sec" id="pfb" type="button">Subir foto</button> <button class="btn sm sec" id="pfq" type="button"' + (foto ? '' : ' hidden') + '>Quitar</button><div class="vacio" style="font-size:13px;padding:6px 0 0">Sin foto se usa un avatar.</div></div></div><label>Nombre</label><input id="pn" maxlength="60" value="' + esc(x && x.nombre) + '"><label>Cargo (opcional)</label><input id="pc" maxlength="60" value="' + esc(x && x.cargo) + '">'
+    + (x ? '<label>Correo para que entre a su propia agenda (opcional)</label><input id="pe" type="email" maxlength="120" placeholder="barbero@correo.com" value="' + esc((st.eq.find(e => e.prof_id === x.id) || {}).email || '') + '"><p class="vacio" style="margin:4px 0 0">Esa persona se registra o inicia sesión en este mismo panel con ese correo (confirmado) y solo ve y gestiona sus citas, su horario y sus bloqueos.</p>' : '')
     + '<div class="chk"><input id="pa" type="checkbox"' + (!x || x.activo ? ' checked' : '') + '><label for="pa">Visible para reservar</label></div><div class="msg" id="pm"></div>'
     + '<div class="acts"><button class="btn" id="pg" type="button">Guardar</button><button class="btn sec" id="px" type="button">Cerrar</button>' + (x ? '<button class="btn bad" id="pb" type="button">Quitar</button>' : '') + '</div>';
   document.body.appendChild(d); d.showModal();
@@ -271,7 +292,7 @@ function dlgProf(x){
   $('pfq').onclick = () => { foto = ''; $('pf').src = avP({ id: x && x.id, nombre: $('pn').value || 'nuevo' }); $('pfq').hidden = true; };
   $('pfi').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { foto = await S.subirLogo(f); $('pf').src = foto; $('pfq').hidden = false; } catch (er) { say('pm', er.message); } };
   $('px').onclick = () => { d.close(); d.remove(); };
-  $('pg').onclick = async () => { try { await S.guardarProfesional({ ...(x || {}), nombre: $('pn').value.trim(), cargo: $('pc').value.trim(), foto, activo: $('pa').checked }); fin(); } catch (e) { say('pm', e.message); } };
+  $('pg').onclick = async () => { try { await S.guardarProfesional({ ...(x || {}), nombre: $('pn').value.trim(), cargo: $('pc').value.trim(), foto, activo: $('pa').checked }); if (x) await S.guardarEquipo(x.id, $('pe').value); fin(); } catch (e) { say('pm', e.message); } };
   if (x) $('pb').onclick = async () => { if (confirm('¿Quitar a este profesional? Sus citas anteriores se conservan.')) { try { await S.borrarProfesional(x.id); fin(); } catch (e) { say('pm', e.message); } } };
 }
 

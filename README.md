@@ -37,3 +37,14 @@ Operación (solo desde el SQL Editor; el público no tiene acceso a estas funcio
 - Resumen de clientes y días restantes: `select * from public.saas_resumen();`
 
 Pendiente: cobro automático (webhook de Wompi/Mercado Pago que llame a `saas_activar`) y aviso por WhatsApp automático (requiere la API de Meta).
+
+## Cuentas para barberos (equipo)
+
+Cada profesional puede entrar al mismo panel con su propio correo y ver **solo lo suyo** (sus citas, su horario y sus bloqueos); no ve servicios, ajustes, apariencia, suscripción ni a los demás.
+
+1. Ejecuta `equipo.sql` una vez en el SQL Editor de Supabase (después de `schema.sql` y `vigencia.sql`).
+2. En **Authentication → Providers → Email** deja activado *Confirm email* (es lo que impide que alguien se haga pasar por un barbero) y permitido el registro.
+3. El dueño abre **Equipo → Editar** y escribe el correo del barbero.
+4. El barbero abre `panel.html`, pulsa **Soy del equipo: crear mi cuenta**, usa ese mismo correo, confirma el mensaje que le llega y entra.
+
+Un correo = un profesional. Quitar el correo en Equipo le quita el acceso al instante.
