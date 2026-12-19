@@ -91,7 +91,7 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><div id="vig" class="vig" hidden></div><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=10"></script>
+<script src="store.js?v=11"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -217,9 +217,14 @@ async function dlgCita(){
     + '<div class="msg" id="cm"></div><div class="acts"><button class="btn" id="cg" type="button">Guardar</button><button class="btn sec" id="cx" type="button">Cerrar</button></div>';
   document.body.appendChild(d); d.showModal();
   $('cx').onclick = () => { d.close(); d.remove(); };
+  let forz = false;
+  ['cs','cp','cd','ch'].forEach(i => { if ($(i)) $(i).onchange = () => { forz = false; $('cg').textContent = 'Guardar'; say('cm', ''); }; });
   $('cg').onclick = async () => {
-    try { await S.crearCita({ servicio: $('cs').value, inicio: T.inst($('cd').value, $('ch').value), nombre: $('cn').value.trim(), tel: $('ct').value.trim(), nota: $('co').value.trim(), prof: $('cp') ? $('cp').value : undefined }); d.close(); d.remove(); st.dia = $('cd') ? st.dia : st.dia; vAgenda(); }
-    catch (e) { say('cm', /cruce|ag_sin_cruces|conflict|exclu/i.test(e.message) ? 'Ese horario se cruza con otra cita.' : e.message); }
+    try { await S.crearCita({ servicio: $('cs').value, inicio: T.inst($('cd').value, $('ch').value), nombre: $('cn').value.trim(), tel: $('ct').value.trim(), nota: $('co').value.trim(), prof: $('cp') ? $('cp').value : undefined, forzar: forz }); d.close(); d.remove(); vAgenda(); }
+    catch (e) {
+      if (e.fuera) { forz = true; $('cg').textContent = 'Agendar de todos modos'; say('cm', e.message + ' Cambia la hora o pulsa "Agendar de todos modos".'); }
+      else say('cm', /cruce|ag_sin_cruces|conflict|exclu/i.test(e.message) ? 'Ese horario se cruza con otra cita.' : e.message);
+    }
   };
 }
 
@@ -230,14 +235,19 @@ function dlgReagendar(c){
     + '<div class="msg" id="rm"></div><div class="acts"><button class="btn" id="rg" type="button">Mover cita</button><button class="btn sec" id="rx" type="button">Cerrar</button></div>';
   document.body.appendChild(d); d.showModal();
   $('rx').onclick = () => { d.close(); d.remove(); };
+  let forz = false;
+  ['rd','rh'].forEach(i => $(i).onchange = () => { forz = false; $('rg').textContent = 'Mover cita'; say('rm', ''); });
   $('rg').onclick = async () => {
     try {
       const svc = (await S.servicios()).find(s => s.id === c.servicio_id);
       await S.cambiarEstado(c.id, 'cancelada');
-      try { await S.crearCita({ servicio: c.servicio_id, inicio: T.inst($('rd').value, $('rh').value), nombre: c.cliente_nombre, tel: c.cliente_tel, nota: c.nota, prof: c.prof_id || undefined }); }
+      try { await S.crearCita({ servicio: c.servicio_id, inicio: T.inst($('rd').value, $('rh').value), nombre: c.cliente_nombre, tel: c.cliente_tel, nota: c.nota, prof: c.prof_id || undefined, forzar: forz }); }
       catch (e) { await S.cambiarEstado(c.id, c.estado); throw e; }
-      d.close(); d.remove(); st.dia = $('rd') ? st.dia : st.dia; vAgenda();
-    } catch (e) { say('rm', /cruce|ag_sin_cruces|conflict|exclu/i.test(e.message) ? 'Ese horario se cruza con otra cita.' : e.message); }
+      d.close(); d.remove(); vAgenda();
+    } catch (e) {
+      if (e.fuera) { forz = true; $('rg').textContent = 'Mover de todos modos'; say('rm', e.message + ' Cambia la hora o pulsa "Mover de todos modos".'); }
+      else say('rm', /cruce|ag_sin_cruces|conflict|exclu/i.test(e.message) ? 'Ese horario se cruza con otra cita.' : e.message);
+    }
   };
 }
 

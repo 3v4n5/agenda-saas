@@ -130,6 +130,17 @@
     return { id: uid(), prof_id: pro ? pro.id : null, prof_nombre: pro ? pro.nombre : '', servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + d.negocio.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: String(nota || '').slice(0, 300), estado, token: uid() };
   }
 
+  // Validación de cita manual: cruces con otras citas (siempre), y horario/bloqueos (se puede forzar)
+  function revisarManual({ n, s, ini, pid, citas, horarios, bloqueos, forzar }) {
+    const a = ini.getTime(), b = a + (s.duracion_min + n.descanso_min) * 60000, ms = s.duracion_min * 60000;
+    if (citas.some(c => ACTIVA(c.estado) && (c.prof_id || null) === (pid || null) && new Date(c.inicio).getTime() < b && new Date(c.fin).getTime() > a)) throw new Error('Ese horario se cruza con otra cita.');
+    if (forzar) return;
+    const dia = T.dia(ini.toISOString());
+    const dentro = horarios.some(h => h.dia === T.dow(dia) && (h.prof_id || null) === (pid || null) && a >= new Date(T.inst(dia, sinSeg(h.desde))).getTime() && a + ms <= new Date(T.inst(dia, sinSeg(h.hasta))).getTime());
+    if (!dentro) { const e = new Error('Esa hora está fuera del horario de atención.'); e.fuera = true; throw e; }
+    if (bloqueos.some(x => new Date(x.desde).getTime() < b && new Date(x.hasta).getTime() > a)) { const e = new Error('Esa hora cae en un bloqueo (descanso o día cerrado).'); e.fuera = true; throw e; }
+  }
+
   const demo = {
     modo: 'demo',
     async publico() { const d = leerD(); return { negocio: d.negocio, servicios: d.servicios.filter(s => s.activo).sort((a, b) => a.orden - b.orden), horarios: d.horarios, profesionales: profsD(d) }; },
@@ -173,11 +184,12 @@
     async borrarBloqueo(id) { const d = leerD(); d.bloqueos = d.bloqueos.filter(b => b.id !== id); guardarD(d); },
     async citas(desde, hasta) { return leerD().citas.filter(c => c.inicio >= desde && c.inicio < hasta).sort((a, b) => a.inicio.localeCompare(b.inicio)); },
     async cambiarEstado(id, estado) { const d = leerD(); const c = d.citas.find(x => x.id === id); if (c) c.estado = estado; guardarD(d); },
-    async crearCita({ servicio, inicio, nombre, tel, nota, prof }) {
+    async crearCita({ servicio, inicio, nombre, tel, nota, prof, forzar }) {
       const d = leerD(); [nombre, tel] = validar(nombre, tel);
-      const pro = prof ? (d.profesionales || []).find(p => p.id === prof) : null;
+      const ps = profsD(d); const pro = ps.length ? (ps.find(p => p.id === prof) || ps[0]) : null;
+      const s = d.servicios.find(x => x.id === servicio); if (!s) throw new Error('Servicio no encontrado.');
+      revisarManual({ n: d.negocio, s, ini: new Date(inicio), pid: pro ? pro.id : null, citas: d.citas, horarios: d.horarios, bloqueos: d.bloqueos, forzar });
       const c = citaD(d, { servicio, inicio, nombre, tel, nota, pro, estado: 'confirmada' });
-      if (d.citas.some(o => ACTIVA(o.estado) && (o.prof_id || null) === (c.prof_id || null) && o.inicio < c.fin && o.fin > c.inicio)) throw new Error('Ese horario se cruza con otra cita.');
       d.citas.push(c); guardarD(d); return c;
     },
     async subirLogo(file) { return aDataUrl(await procesar(file, 320, .8)); },
@@ -289,10 +301,17 @@
     async borrarBloqueo(id) { await api('/rest/v1/ag_bloqueos?id=eq.' + id, { method: 'DELETE' }); },
     async citas(desde, hasta) { const n = await mio(); return api('/rest/v1/ag_citas?select=*&order=inicio.asc&negocio_id=eq.' + n.id + '&inicio=gte.' + encodeURIComponent(desde) + '&inicio=lt.' + encodeURIComponent(hasta)); },
     async cambiarEstado(id, estado) { await api('/rest/v1/ag_citas?id=eq.' + id, { method: 'PATCH', headers: J, body: JSON.stringify({ estado }) }); },
-    async crearCita({ servicio, inicio, nombre, tel, nota, prof }) {
+    async crearCita({ servicio, inicio, nombre, tel, nota, prof, forzar }) {
       const n = await mio(); [nombre, tel] = validar(nombre, tel);
       const s = (await sb.servicios()).find(x => x.id === servicio); const ini = new Date(inicio);
       const ps = await sb.profesionales(); const pr = ps.find(x => x.id === prof) || ps.find(x => x.activo) || ps[0];
+      const d0 = new Date(ini.getTime() - 864e5).toISOString(), d1 = new Date(ini.getTime() + 864e5).toISOString();
+      const [citas, horarios, bloqueos] = await Promise.all([
+        api('/rest/v1/ag_citas?select=*&negocio_id=eq.' + n.id + '&prof_id=eq.' + pr.id + '&inicio=gte.' + encodeURIComponent(d0) + '&inicio=lt.' + encodeURIComponent(d1)),
+        api('/rest/v1/ag_horarios?select=*&negocio_id=eq.' + n.id + '&prof_id=eq.' + pr.id),
+        api('/rest/v1/ag_bloqueos?select=*&negocio_id=eq.' + n.id + '&hasta=gt.' + encodeURIComponent(d0)),
+      ]);
+      revisarManual({ n, s, ini, pid: pr.id, citas, horarios, bloqueos, forzar });
       const r = await api('/rest/v1/ag_citas', { method: 'POST', headers: REP, body: JSON.stringify({ negocio_id: n.id, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + n.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: nota || '', estado: 'confirmada' }) });
       return r[0];
     },
