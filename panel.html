@@ -73,7 +73,7 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=4"></script>
+<script src="store.js?v=5"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -154,13 +154,17 @@ async function vAgenda(){
   if (!cs.length) { $('lista').innerHTML = '<p class="vacio">No hay citas este día.</p>'; return; }
   $('lista').innerHTML = cs.map(c => {
     const off = c.estado === 'cancelada' || c.estado === 'no_asistio';
-    const recordar = 'https://wa.me/' + telWa(c.cliente_tel) + '?text=' + encodeURIComponent('Hola ' + c.cliente_nombre + ', te recordamos tu cita de ' + c.servicio_nombre + ' en ' + st.n.nombre + ' el ' + T.largo(c.inicio) + ' a las ' + T.hora(c.inicio) + '. ¡Te esperamos!');
+    const cuando = T.largo(c.inicio) + ' a las ' + T.hora(c.inicio), con = c.prof_nombre ? ' con ' + c.prof_nombre : '';
+    const msg = c.estado === 'confirmada' ? 'Hola ' + c.cliente_nombre + ', tu cita de ' + c.servicio_nombre + con + ' en ' + st.n.nombre + ' quedó CONFIRMADA para el ' + cuando + '. ¡Te esperamos!'
+      : c.estado === 'pendiente' ? 'Hola ' + c.cliente_nombre + ', recibimos tu solicitud de ' + c.servicio_nombre + con + ' en ' + st.n.nombre + ' para el ' + cuando + '. En un momento te confirmamos.'
+      : 'Hola ' + c.cliente_nombre + ', te escribimos de ' + st.n.nombre + ' sobre tu cita de ' + c.servicio_nombre + ' del ' + cuando + '.';
+    const recordar = 'https://wa.me/' + telWa(c.cliente_tel) + '?text=' + encodeURIComponent(msg);
     const a = [];
     if (c.estado === 'pendiente') a.push('<button class="btn sm" data-e="confirmada" data-id="' + esc(c.id) + '">Confirmar</button>');
     if (c.estado === 'confirmada') a.push('<button class="btn sm" data-e="completada" data-id="' + esc(c.id) + '">Completada</button><button class="btn sm sec" data-e="no_asistio" data-id="' + esc(c.id) + '">No asistió</button>');
     if (c.estado === 'pendiente' || c.estado === 'confirmada') a.push('<button class="btn sm sec" data-re="' + esc(c.id) + '">Reagendar</button>');
     if (c.estado === 'pendiente' || c.estado === 'confirmada') a.push('<button class="btn sm bad" data-e="cancelada" data-id="' + esc(c.id) + '">Cancelar</button>');
-    if (!off) a.push('<a class="btn sm sec" target="_blank" rel="noopener" href="' + esc(recordar) + '">WhatsApp</a>');
+    if (!off) a.push('<a class="btn sm sec" target="_blank" rel="noopener" href="' + esc(recordar) + '">Avisar por WhatsApp</a>');
     return '<div class="cita' + (off ? ' off' : '') + '"><div class="h">' + esc(T.hora(c.inicio)) + '<small>' + T.dur(c.duracion_min) + '</small></div><div class="i"><strong>' + esc(c.cliente_nombre) + '<span class="est ' + esc(c.estado) + '">' + esc(c.estado.replace('_', ' ')) + '</span></strong><span>' + esc(c.servicio_nombre) + (c.prof_nombre ? ' · con ' + esc(c.prof_nombre) : '') + ' · ' + esc(c.cliente_tel) + (c.nota ? '<br>“' + esc(c.nota) + '”' : '') + '</span><div class="acts" style="margin-top:8px">' + a.join('') + '</div></div></div>';
   }).join('');
   $('lista').querySelectorAll('[data-re]').forEach(b => b.onclick = () => dlgReagendar(cs.find(c => c.id === b.dataset.re)));
