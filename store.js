@@ -67,9 +67,26 @@
   }
   const logoBarber = () => dataSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><clipPath id="c"><rect x="25" y="12" width="14" height="40" rx="7"/></clipPath></defs><rect width="64" height="64" fill="#0f766e"/><g clip-path="url(#c)"><rect x="25" y="12" width="14" height="40" fill="#fff"/><g fill="#e11d48"><path d="M20 20l24 -8v7l-24 8z"/><path d="M20 34l24 -8v7l-24 8z"/><path d="M20 48l24 -8v7l-24 8z"/></g><g fill="#1d4ed8"><path d="M20 27l24 -8v3l-24 8z"/><path d="M20 41l24 -8v3l-24 8z"/></g></g><rect x="22" y="8" width="20" height="6" rx="3" fill="#fff"/><rect x="22" y="50" width="20" height="6" rx="3" fill="#fff"/></svg>');
 
-  const KD = 'agenda-demo-v5';
+  // Historial de ejemplo para que el panel de ingresos se vea vivo en la demo (determinista)
+  const pasadas = (h, servicios, pros, mk) => {
+    const out = []; let n = 100;
+    const nom = ['Juan P.', 'Luis M.', 'Sergio T.', 'Camilo R.', 'David O.', 'Felipe A.', 'Jorge H.', 'Mauro S.'];
+    for (let k = 1; k <= 20; k++) {
+      const dia = T.suma(h, -k);
+      pros.forEach((p, i) => {
+        const cant = (k + i) % 3 === 0 ? 1 : 2 + ((k + i) % 2);
+        for (let j = 0; j < cant; j++) {
+          const srv = servicios[(k + i + j) % servicios.length];
+          const est = (k * 7 + i * 3 + j) % 11 === 0 ? 'no_asistio' : (k * 5 + i + j) % 13 === 0 ? 'cancelada' : 'completada';
+          out.push(mk(n++, dia, ['09:00', '11:00', '15:00'][j] , est, nom[(k + i + j) % nom.length], '3100000000', srv, p));
+        }
+      });
+    }
+    return out;
+  };
+  const KD = 'agenda-demo-v6';
   const semilla = () => {
-    const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv, pr) => ({ id: 'c' + n, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
+    const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv, pr) => ({ id: 'c' + n, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid(), precio: srv.precio || 0 });
     const servicios = [
       { id: 's1', nombre: 'Corte clásico', foto: 'https://images.unsplash.com/photo-1735150949646-f998a2061b82?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Corte con máquina y tijera, lavado incluido.', duracion_min: 30, precio: 25000, activo: true, orden: 0 },
       { id: 's2', nombre: 'Corte + barba', foto: 'https://images.unsplash.com/photo-1673265871836-71ccdd4eabbe?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Corte y perfilado de barba con toalla caliente.', duracion_min: 45, precio: 38000, activo: true, orden: 1 },
@@ -87,7 +104,9 @@
       servicios, profesionales,
       horarios: profesionales.flatMap((p, i) => [1, 2, 3, 4, 5, 6].filter(d => i < 2 || d !== 1).flatMap(d => [{ id: uid(), prof_id: p.id, dia: d, desde: i === 2 ? '10:00' : '09:00', hasta: '12:00' }, { id: uid(), prof_id: p.id, dia: d, desde: '14:00', hasta: i === 2 ? '19:00' : '18:00' }])),
       bloqueos: [],
-      citas: [mk(1, d1, '10:00', 'confirmada', 'Carlos Ruiz', '3101112233', servicios[0], profesionales[0]), mk(2, d1, '15:00', 'pendiente', 'Andrés Mejía', '3205556677', servicios[1], profesionales[1])],
+      nivel: 'pro', equipo: [], comisiones: { p1: 40, p2: 40, p3: 35 },
+      citas: [mk(1, d1, '10:00', 'confirmada', 'Carlos Ruiz', '3101112233', servicios[0], profesionales[0]), mk(2, d1, '15:00', 'pendiente', 'Andrés Mejía', '3205556677', servicios[1], profesionales[1])]
+        .concat(pasadas(h, servicios, profesionales, mk)),
     };
   };
   const leerD = () => { try { return JSON.parse(localStorage.getItem(KD)) || semilla(); } catch { return semilla(); } };
@@ -127,7 +146,7 @@
   };
   function citaD(d, { servicio, inicio, nombre, tel, nota, estado, pro }) {
     const s = d.servicios.find(x => x.id === servicio); const ini = new Date(inicio);
-    return { id: uid(), prof_id: pro ? pro.id : null, prof_nombre: pro ? pro.nombre : '', servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + d.negocio.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: String(nota || '').slice(0, 300), estado, token: uid() };
+    return { id: uid(), prof_id: pro ? pro.id : null, prof_nombre: pro ? pro.nombre : '', servicio_id: s.id, servicio_nombre: s.nombre, duracion_min: s.duracion_min, inicio: ini.toISOString(), fin: new Date(ini.getTime() + (s.duracion_min + d.negocio.descanso_min) * 60000).toISOString(), cliente_nombre: nombre, cliente_tel: tel, nota: String(nota || '').slice(0, 300), estado, token: uid(), precio: s.precio || 0 };
   }
 
   // Validación de cita manual: cruces con otras citas (siempre), y horario/bloqueos (se puede forzar)
@@ -161,9 +180,33 @@
     // Rol: si el correo con que entró está asignado a un profesional, solo ve lo suyo
     async registrar(email) { return { confirmar: false, email, demo: true }; },
     async recuperar() { return true; },
-    async rol() { const d = leerD(); const e = (d.equipo || []).find(x => x.email === d.sesionEmail); const p = e && (d.profesionales || []).find(x => x.id === e.prof_id); return p ? { rol: 'staff', prof_id: p.id, prof_nombre: p.nombre } : { rol: 'dueno' }; },
+    async rol() {
+      const d = leerD(); const nv = d.negocio.nivel || 'pro';
+      const e = (d.equipo || []).find(x => x.email === d.sesionEmail); const p = e && (d.profesionales || []).find(x => x.id === e.prof_id);
+      if (p && nv !== 'esencial') return { rol: 'staff', prof_id: p.id, prof_nombre: p.nombre, nivel: nv };
+      if (p) return { rol: null, sin_acceso: true };
+      return { rol: 'dueno', nivel: nv, nivel_base: nv, plan: 'demo' };
+    },
+    async cambiarNivelDemo(nv) { const d = leerD(); d.negocio.nivel = nv; guardarD(d); },
+    async comisiones() { const d = leerD(); return Object.entries(d.comisiones || {}).map(([prof_id, pct]) => ({ prof_id, pct })); },
+    async guardarComision(profId, pct) { const d = leerD(); d.comisiones = d.comisiones || {}; d.comisiones[profId] = Math.max(0, Math.min(100, Number(pct) || 0)); guardarD(d); },
+    async ingresos(desde, hasta) {
+      const r = await demo.rol(); if (!r.rol) throw new Error('Sin acceso.'); if (r.nivel === 'esencial') throw new Error('Los ingresos están disponibles desde el plan Negocio.');
+      const d = leerD(), pro = r.nivel === 'pro', staff = r.rol === 'staff';
+      const cs = d.citas.filter(c => (!staff || c.prof_id === r.prof_id) && T.dia(c.inicio) >= desde && T.dia(c.inicio) <= hasta);
+      const pr = (d.profesionales || []).filter(p => !staff || p.id === r.prof_id);
+      const por_prof = pr.map(p => {
+        const x = cs.filter(c => c.prof_id === p.id), ok = x.filter(c => c.estado === 'completada'), ing = ok.reduce((a, c) => a + (c.precio || 0), 0), pct = pro ? ((d.comisiones || {})[p.id] || 0) : 0;
+        return { prof_id: p.id, nombre: p.nombre, ingresos: ing, citas: ok.length, no_asistio: x.filter(c => c.estado === 'no_asistio').length, canceladas: x.filter(c => c.estado === 'cancelada').length,
+          proyectado: x.filter(c => ACTIVA(c.estado) && new Date(c.inicio) > new Date()).reduce((a, c) => a + (c.precio || 0), 0), comision_pct: pct, comision: Math.round(ing * pct / 100) };
+      }).sort((a, b) => b.ingresos - a.ingresos);
+      const dias = {}; cs.filter(c => c.estado === 'completada').forEach(c => { const k = T.dia(c.inicio); dias[k] = dias[k] || { dia: k, ingresos: 0, citas: 0 }; dias[k].ingresos += c.precio || 0; dias[k].citas++; });
+      const sum = k => por_prof.reduce((a, p) => a + p[k], 0);
+      return { nivel: r.nivel, estimado: true, total: { ingresos: sum('ingresos'), citas: sum('citas'), proyectado: sum('proyectado'), comision: sum('comision') }, por_prof, por_dia: Object.values(dias).sort((a, b) => a.dia.localeCompare(b.dia)) };
+    },
     async equipo() { return (leerD().equipo || []).slice(); },
     async guardarEquipo(profId, email) {
+      if ((leerD().negocio.nivel || 'pro') === 'esencial') throw new Error('Las cuentas de equipo están disponibles desde el plan Negocio.');
       const d = leerD(); d.equipo = (d.equipo || []).filter(x => x.prof_id !== profId); email = String(email || '').trim().toLowerCase();
       if (email) {
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Escribe un correo válido.');
@@ -188,7 +231,7 @@
     async profesionales() { const r = await demo.rol(); return (leerD().profesionales || []).filter(p => r.rol !== 'staff' || p.id === r.prof_id).sort((a, b) => a.orden - b.orden); },
     async guardarProfesional(p) {
       const d = leerD(); d.profesionales = d.profesionales || []; const x = { ...p };
-      if (!x.id) { x.id = uid(); x.orden = d.profesionales.length; x.activo = x.activo !== false; d.profesionales.push(x); d.horarios = d.horarios.concat([1, 2, 3, 4, 5].map(dia => ({ id: uid(), prof_id: x.id, dia, desde: '09:00', hasta: '18:00' }))); }
+      if (!x.id) { const lim = { esencial: 1, negocio: 3, pro: 10 }[d.negocio.nivel || 'pro']; if (d.profesionales.length >= lim) throw new Error('Tu plan permite hasta ' + lim + ' profesional(es). Sube de plan para agregar más.'); x.id = uid(); x.orden = d.profesionales.length; x.activo = x.activo !== false; d.profesionales.push(x); d.horarios = d.horarios.concat([1, 2, 3, 4, 5].map(dia => ({ id: uid(), prof_id: x.id, dia, desde: '09:00', hasta: '18:00' }))); }
       else d.profesionales = d.profesionales.map(o => o.id === x.id ? { ...o, ...x } : o);
       guardarD(d); return x;
     },
@@ -296,6 +339,12 @@
       try { rolC = (await api('/rest/v1/rpc/ag_mi_rol', { method: 'POST', headers: J, body: '{}' })) || { rol: null }; } catch { rolC = { rol: 'dueno' }; }
       return rolC;
     },
+    async comisiones() { const n = await mio(); return api('/rest/v1/ag_comisiones?select=prof_id,pct&negocio_id=eq.' + n.id); },
+    async guardarComision(profId, pct) {
+      const n = await mio(); pct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      await api('/rest/v1/ag_comisiones?on_conflict=prof_id', { method: 'POST', headers: { ...J, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ prof_id: profId, negocio_id: n.id, pct }) });
+    },
+    async ingresos(desde, hasta) { return api('/rest/v1/rpc/ag_ingresos', { method: 'POST', headers: J, body: JSON.stringify({ p_desde: desde, p_hasta: hasta }) }); },
     async equipo() { const n = await mio(); return api('/rest/v1/ag_equipo?select=*&negocio_id=eq.' + n.id); },
     async guardarEquipo(profId, email) {
       const n = await mio(); email = String(email || '').trim().toLowerCase();

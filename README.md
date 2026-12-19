@@ -48,3 +48,27 @@ Cada profesional puede entrar al mismo panel con su propio correo y ver **solo l
 4. El barbero abre `panel.html`, pulsa **Soy del equipo: crear mi cuenta**, usa ese mismo correo, confirma el mensaje que le llega y entra.
 
 Un correo = un profesional. Quitar el correo en Equipo le quita el acceso al instante.
+
+## Planes e ingresos
+
+Cada negocio tiene un **nivel** (`esencial`, `negocio`, `pro`) y el panel muestra u oculta funciones según él. Durante los 30 días de prueba el negocio tiene todo (como Pro).
+
+| | Esencial | Negocio | Pro |
+|---|---|---|---|
+| Reservas, sin cruces, marca, panel | ✓ | ✓ | ✓ |
+| Profesionales | 1 | hasta 3 | hasta 10 |
+| Cuenta propia por profesional | – | ✓ | ✓ |
+| Ingresos (dueño: total y por profesional; cada uno: los suyos) | – | ✓ | ✓ |
+| Comisión por profesional y exportar a CSV | – | – | ✓ |
+
+Instalación: ejecuta `planes.sql` en el SQL Editor (después de `schema.sql`, `vigencia.sql` y `equipo.sql`).
+
+Operación (solo tú, desde el SQL Editor; el dueño no puede cambiar su nivel):
+
+```sql
+select public.saas_nivel('barberia-x', 'negocio');                 -- cambia el nivel
+select public.saas_activar('agenda', 'barberia-x', 30, 'negocio'); -- cobra: suma 30 días y fija el nivel
+select * from public.saas_resumen();                               -- incluye la columna nivel
+```
+
+Los ingresos son **estimados**: suman el precio (congelado al crear la cita) de las citas marcadas como *Completada*. No incluyen propinas ni descuentos. Si un negocio baja a Esencial, sus profesionales pierden el acceso propio y el dueño deja de ver ingresos, sin borrar datos.
