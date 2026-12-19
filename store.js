@@ -76,9 +76,9 @@
       { id: 's3', nombre: 'Barba', foto: 'https://images.unsplash.com/photo-1559453252-1634e4c59f20?q=80&fm=jpg&fit=crop&auto=format&w=240&h=240', descripcion: 'Perfilado y afeitado.', duracion_min: 20, precio: 15000, activo: true, orden: 2 },
     ];
     const profesionales = [
-      { id: 'p1', nombre: 'Carlos', cargo: 'Barbero senior', activo: true, orden: 0 },
-      { id: 'p2', nombre: 'Andrés', cargo: 'Barbero', activo: true, orden: 1 },
-      { id: 'p3', nombre: 'Mateo', cargo: 'Especialista en barba', activo: true, orden: 2 },
+      { id: 'p1', nombre: 'Carlos', cargo: 'Barbero senior', foto: 'https://images.unsplash.com/photo-1595152772835-219674b2a8a6?w=160&h=160&fit=crop&crop=faces&q=80&fm=jpg', activo: true, orden: 0 },
+      { id: 'p2', nombre: 'Andrés', cargo: 'Barbero', foto: 'https://images.unsplash.com/photo-1607990281513-2c110a25bd8c?w=160&h=160&fit=crop&crop=faces&q=80&fm=jpg', activo: true, orden: 1 },
+      { id: 'p3', nombre: 'Mateo', cargo: 'Especialista en barba', foto: 'https://images.unsplash.com/photo-1734830268394-6c4a1f165af1?w=160&h=160&fit=crop&crop=faces&q=80&fm=jpg', activo: true, orden: 2 },
     ];
     const d1 = T.suma(h, 1);
     return {

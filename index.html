@@ -62,7 +62,8 @@ input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
 .ok{text-align:center;padding:6px 0}.ok .big{font-size:44px;line-height:1}.ok h2{justify-content:center;margin-top:8px}
 .ok .cita{margin:14px 0;padding:14px;border-radius:12px;background:var(--panel);text-align:left}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--acc) 15%,var(--bg));color:var(--acc)}
-.mis{margin:22px 0}.mis h3{font-size:15px;margin:0 0 8px;color:var(--soft)}
+.mis-btn{all:unset;cursor:pointer;margin:0 0 14px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600;color:var(--soft)}.mis-btn b{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--acc);color:var(--acc-ink);text-align:center}
+dialog.mis{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:18px;width:min(440px,92vw)}dialog.mis::backdrop{background:#0008}.mis h3{font-size:16px;margin:0 0 12px}.mis .cerrar{all:unset;cursor:pointer;display:block;margin:6px 0 0 auto;padding:8px 14px;font-weight:700;color:var(--soft)}
 .mis .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:14px}
 .mis button{all:unset;cursor:pointer;color:var(--bad);font-size:13px;font-weight:600;padding:4px 6px}.mis button.neu{color:var(--acc)}
 footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
@@ -81,7 +82,7 @@ footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
 <footer class="wrap" id="pie"></footer>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=6"></script>
+<script src="store.js?v=8"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -225,19 +226,29 @@ function exito(r){
 function pintarMis(){
   const futuras = misCitas().filter(c => new Date(c.inicio) > new Date() && c.estado !== 'cancelada');
   const box = $('mis'); if (!box) return;
+  const abierto = document.getElementById('misdlg'); if (abierto) abierto.remove();
   if (!futuras.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="mis"><h3>Tus citas en este dispositivo</h3>' + futuras.map(c => '<div class="it"><span><strong>' + esc(c.servicio) + '</strong><br>' + esc(T.corto(c.inicio)) + ' · ' + esc(T.hora(c.inicio)) + (c.profNombre ? ' · ' + esc(c.profNombre) : '') + '</span><span>' + (c.s ? '<button type="button" class="neu" data-r="' + esc(c.id) + '">Cambiar hora</button>' : '') + '<button type="button" data-c="' + esc(c.id) + '">Cancelar</button></span></div>').join('') + '</div>';
-  box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+  /* Compacto: un botón discreto; la lista se abre solo si el cliente la pide */
+  box.innerHTML = '<button type="button" class="mis-btn" id="misb">Mis citas <b>' + futuras.length + '</b></button>';
+  $('misb').onclick = () => abrirMis(futuras);
+}
+function abrirMis(futuras){
+  const d = document.createElement('dialog'); d.id = 'misdlg'; d.className = 'mis';
+  d.innerHTML = '<h3>Tus citas en este dispositivo</h3>' + futuras.map(c => '<div class="it"><span><strong>' + esc(c.servicio) + '</strong><br>' + esc(T.corto(c.inicio)) + ' · ' + esc(T.hora(c.inicio)) + (c.profNombre ? ' · ' + esc(c.profNombre) : '') + '</span><span>' + (c.s ? '<button type="button" class="neu" data-r="' + esc(c.id) + '">Cambiar hora</button>' : '') + '<button type="button" data-c="' + esc(c.id) + '">Cancelar</button></span></div>').join('') + '<button type="button" class="cerrar" id="misx">Cerrar</button>';
+  document.body.appendChild(d); d.showModal();
+  d.onclick = e => { if (e.target === d) d.close(); }; d.onclose = () => d.remove();
+  $('misx').onclick = () => d.close();
+  d.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
     const c = misCitas().find(x => x.id === b.dataset.r); if (!c) return;
-    st.re = c; st.p = c.p || 'any';
+    d.close(); st.re = c; st.p = c.p || 'any';
     if (!$('p2')) pintar();
     elegirServicio(c.s);
   });
-  box.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
+  d.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
     if (!confirm('¿Cancelar esta cita?')) return;
     const c = misCitas().find(x => x.id === b.dataset.c); b.disabled = true;
     try { await S.cancelarCliente(c.id, c.token); } catch (e) { alert(e.message); b.disabled = false; return; }
-    guardaMis(misCitas().map(x => x.id === c.id ? { ...x, estado: 'cancelada' } : x)); pintarMis();
+    guardaMis(misCitas().map(x => x.id === c.id ? { ...x, estado: 'cancelada' } : x)); d.close(); pintarMis();
     if (st.dia && $('dias')) elegirDia(st.dia);
   });
 }
