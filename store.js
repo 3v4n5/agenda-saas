@@ -52,7 +52,22 @@
   };
 
   /* ─────────── MODO DEMO ─────────── */
-  const KD = 'agenda-demo-v2';
+  /* Avatares ilustrados (SVG) para quien aún no sube foto, y logo de ejemplo */
+  const dataSvg = svg => 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  function avatar(seed) {
+    let h = 0; for (const c of String(seed || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const pick = (a, k) => a[(h >> k) % a.length];
+    const bg = pick(['#0f766e', '#6d28d9', '#c2410c', '#1d4ed8', '#be123c', '#4d7c0f'], 1), skin = pick(['#f3d2b3', '#e5b189', '#c68642', '#8d5524', '#f6dcc4'], 4),
+      hair = pick(['#1f1a17', '#3b2a20', '#6b4423', '#111827', '#9ca3af'], 7), shirt = pick(['#1f2937', '#e5e7eb', '#334155', '#7f1d1d'], 10), st = (h >> 13) % 4, beard = ((h >> 16) % 2) === 0 || st === 3;
+    const pelo = [
+      `<path d="M19.5 26c-1.500-11 6-18 12.500-18 8 0 13.500 7 12 18-3-6-7-9-12-9s-9 3-12.500 9z" fill="${hair}"/>`,
+      `<path d="M20 23c0-9 5-13 12-13s12 4 12 13c-3-4-7-6-12-6s-9 2-12 6z" fill="${hair}"/>`,
+      `<g fill="${hair}"><circle cx="22" cy="21" r="7"/><circle cx="32" cy="15.500" r="8"/><circle cx="42" cy="21" r="7"/></g>`, ''][st];
+    return dataSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><path d="M6 64c0-14 11-20 26-20s26 6 26 20z" fill="${shirt}"/><rect x="27" y="36" width="10" height="11" rx="4" fill="${skin}"/><ellipse cx="32" cy="28" rx="12" ry="14" fill="${skin}"/>${beard ? `<path d="M20 29c1 12 6 17 12 17s11-5 12-17c-2 5-5 7-12 7s-10-2-12-7z" fill="${hair}" opacity=".9"/>` : ''}${pelo}<circle cx="27.500" cy="27" r="1.400" fill="#1f1a17"/><circle cx="36.500" cy="27" r="1.400" fill="#1f1a17"/><path d="M28.500 33.500q3.500 2.500 7 0" stroke="${beard ? '#f3d2b3' : '#7a4a32'}" stroke-width="1.300" fill="none" stroke-linecap="round"/></svg>`);
+  }
+  const logoBarber = () => dataSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><clipPath id="c"><rect x="25" y="12" width="14" height="40" rx="7"/></clipPath></defs><rect width="64" height="64" fill="#0f766e"/><g clip-path="url(#c)"><rect x="25" y="12" width="14" height="40" fill="#fff"/><g fill="#e11d48"><path d="M20 20l24 -8v7l-24 8z"/><path d="M20 34l24 -8v7l-24 8z"/><path d="M20 48l24 -8v7l-24 8z"/></g><g fill="#1d4ed8"><path d="M20 27l24 -8v3l-24 8z"/><path d="M20 41l24 -8v3l-24 8z"/></g></g><rect x="22" y="8" width="20" height="6" rx="3" fill="#fff"/><rect x="22" y="50" width="20" height="6" rx="3" fill="#fff"/></svg>');
+
+  const KD = 'agenda-demo-v3';
   const semilla = () => {
     const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv, pr) => ({ id: 'c' + n, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
     const servicios = [
@@ -68,7 +83,7 @@
     const d1 = T.suma(h, 1);
     return {
       sesion: false,
-      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', logo_url: '', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
+      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', logo_url: logoBarber(), portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
       servicios, profesionales,
       horarios: profesionales.flatMap((p, i) => [1, 2, 3, 4, 5, 6].filter(d => i < 2 || d !== 1).flatMap(d => [{ id: uid(), prof_id: p.id, dia: d, desde: i === 2 ? '10:00' : '09:00', hasta: '12:00' }, { id: uid(), prof_id: p.id, dia: d, desde: '14:00', hasta: i === 2 ? '19:00' : '18:00' }])),
       bloqueos: [],
@@ -215,7 +230,7 @@
     },
     async profesionales() { const n = await mio(); return api('/rest/v1/ag_profesionales?select=*&order=orden.asc&negocio_id=eq.' + n.id); },
     async guardarProfesional(p) {
-      const n = await mio(); const x = { nombre: p.nombre, cargo: p.cargo || '', activo: p.activo !== false };
+      const n = await mio(); const x = { nombre: p.nombre, cargo: p.cargo || '', foto: p.foto || '', activo: p.activo !== false };
       if (p.id) return (await api('/rest/v1/ag_profesionales?id=eq.' + p.id, { method: 'PATCH', headers: REP, body: JSON.stringify(x) }))[0];
       const l = await sb.profesionales(); x.negocio_id = n.id; x.orden = l.length ? Math.max(...l.map(o => o.orden)) + 1 : 0;
       const r = (await api('/rest/v1/ag_profesionales', { method: 'POST', headers: REP, body: JSON.stringify(x) }))[0];
@@ -289,5 +304,5 @@
   };
 
   window.Store = SB ? sb : demo;
-  window.Store.T = T; window.Store.DIAS = DIAS; window.Store.util = { slugify, num };
+  window.Store.T = T; window.Store.DIAS = DIAS; window.Store.util = { slugify, num, avatar, logoBarber };
 })();

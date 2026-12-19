@@ -41,6 +41,7 @@ create table if not exists public.ag_profesionales (
   negocio_id uuid not null references public.ag_negocios(id) on delete cascade,
   nombre text not null check (char_length(nombre) between 1 and 60),
   cargo text default '' check (char_length(cargo) <= 60),
+  foto text default '',
   activo boolean not null default true,
   orden int not null default 0,
   creado timestamptz not null default now()

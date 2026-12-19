@@ -40,7 +40,7 @@ h2 b{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--
 .srv button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel)}
 .srv button:hover{border-color:var(--soft)}.srv button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
 .srv small{display:block;color:var(--soft);font-size:14px;margin-top:2px}.srv .p{font-weight:700;white-space:nowrap}
-.profs{display:flex;gap:8px;overflow-x:auto;padding:0 2px 12px}.profs button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border:1.5px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:600}.profs button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--bg))}.profs .av{width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-size:13px;font-weight:800}.profs .av.any{background:var(--line);color:var(--ink)}
+.profs{display:flex;gap:8px;overflow-x:auto;padding:0 2px 12px}.profs button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border:1.5px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:600}.profs button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--bg))}.profs .av{width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-size:13px;font-weight:800}.profs .av{overflow:hidden}.profs .av img{width:100%;height:100%;object-fit:cover}.profs .av.any{background:var(--line);color:var(--ink)}
 .aviso{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn,#b45309) 14%,var(--bg));font-size:14px}
 .dias{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
 .dias button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;scroll-snap-align:start;width:68px;padding:10px 0;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px;color:var(--soft)}
@@ -81,7 +81,7 @@ footer{padding:30px 0 50px;text-align:center;color:var(--soft);font-size:13px}
 <footer class="wrap" id="pie"></footer>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=5"></script>
+<script src="store.js?v=6"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -154,7 +154,7 @@ function pintarProfs(){
   const box = $('profs');
   if (st.pros.length < 2) { st.p = 'any'; box.innerHTML = ''; return; }
   box.innerHTML = '<button type="button" data-p="any" aria-pressed="' + (st.p === 'any') + '"><span class="av any">★</span>Cualquiera</button>'
-    + st.pros.map(p => '<button type="button" data-p="' + esc(p.id) + '" aria-pressed="' + (st.p === p.id) + '"><span class="av">' + esc(p.nombre.charAt(0).toUpperCase()) + '</span>' + esc(p.nombre) + '</button>').join('');
+    + st.pros.map(p => '<button type="button" data-p="' + esc(p.id) + '" aria-pressed="' + (st.p === p.id) + '"><span class="av"><img alt="" src="' + esc(p.foto || S.util.avatar(p.id || p.nombre)) + '"></span>' + esc(p.nombre) + '</button>').join('');
   box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { st.p = b.dataset.p; pintarProfs(); pintarDias(); });
 }
 function pintarDias(){
