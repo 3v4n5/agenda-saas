@@ -67,7 +67,7 @@
   }
   const logoBarber = () => dataSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><clipPath id="c"><rect x="25" y="12" width="14" height="40" rx="7"/></clipPath></defs><rect width="64" height="64" fill="#0f766e"/><g clip-path="url(#c)"><rect x="25" y="12" width="14" height="40" fill="#fff"/><g fill="#e11d48"><path d="M20 20l24 -8v7l-24 8z"/><path d="M20 34l24 -8v7l-24 8z"/><path d="M20 48l24 -8v7l-24 8z"/></g><g fill="#1d4ed8"><path d="M20 27l24 -8v3l-24 8z"/><path d="M20 41l24 -8v3l-24 8z"/></g></g><rect x="22" y="8" width="20" height="6" rx="3" fill="#fff"/><rect x="22" y="50" width="20" height="6" rx="3" fill="#fff"/></svg>');
 
-  const KD = 'agenda-demo-v3';
+  const KD = 'agenda-demo-v5';
   const semilla = () => {
     const h = T.hoy(), mk = (n, dia, hm, est, nom, tel, srv, pr) => ({ id: 'c' + n, prof_id: pr.id, prof_nombre: pr.nombre, servicio_id: srv.id, servicio_nombre: srv.nombre, duracion_min: srv.duracion_min, inicio: T.inst(dia, hm), fin: new Date(new Date(T.inst(dia, hm)).getTime() + (srv.duracion_min + 10) * 60000).toISOString(), cliente_nombre: nom, cliente_tel: tel, nota: '', estado: est, token: uid() });
     const servicios = [
@@ -83,7 +83,7 @@
     const d1 = T.suma(h, 1);
     return {
       sesion: false,
-      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', logo_url: logoBarber(), portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', color_marca: '', fuente: 'moderna', paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
+      negocio: { id: 'n1', slug: C.slug || 'demo', nombre: 'Barbería Demo', logo_url: logoBarber(), portada: 'https://images.unsplash.com/photo-1792735207211-a96ca7e6ea77?q=80&fm=jpg&fit=crop&auto=format&w=1200&h=600', descripcion: 'Cortes y barba en Cali. Reserva tu hora en un minuto, sin llamadas.', ciudad: 'Cali', direccion: 'Cra. 100 #5-20', telefono: '300 000 0000', whatsapp: '573000000000', color_marca: '', fuente: 'moderna', plan: 'prueba', activo_hasta: new Date(Date.now() + 12 * 864e5).toISOString(), paso_min: 30, descanso_min: 10, anticipacion_min: 60, dias_max: 30, auto_confirmar: false, publicado: true, ejemplo: true },
       servicios, profesionales,
       horarios: profesionales.flatMap((p, i) => [1, 2, 3, 4, 5, 6].filter(d => i < 2 || d !== 1).flatMap(d => [{ id: uid(), prof_id: p.id, dia: d, desde: i === 2 ? '10:00' : '09:00', hasta: '12:00' }, { id: uid(), prof_id: p.id, dia: d, desde: '14:00', hasta: i === 2 ? '19:00' : '18:00' }])),
       bloqueos: [],
@@ -339,5 +339,18 @@
     }
     st.textContent = css;
   }
-  window.Store.T = T; window.Store.DIAS = DIAS; window.Store.util = { slugify, num, avatar, logoBarber, aplicarMarca, MARCAS, FUENTES };
+  window.Store.T = T; window.Store.DIAS = DIAS; 
+  function vigencia(n, producto) {
+    if (!n || !n.activo_hasta) return null;
+    const dias = Math.ceil((new Date(n.activo_hasta) - Date.now()) / 864e5), prueba = n.plan !== 'activo';
+    let estado, texto;
+    if (n.plan === 'pausado' || dias <= -3) { estado = 'pausa'; texto = 'Tu página está en pausa por vencimiento. Tus datos están guardados y todo se reactiva apenas renueves.'; }
+    else if (dias <= 0) { estado = 'gracia'; texto = 'Tu plan venció. Tu página se pausa en ' + (3 + dias) + (3 + dias === 1 ? ' día' : ' días') + ' si no renuevas.'; }
+    else if (dias <= 7) { estado = 'pronto'; texto = (prueba ? 'Tu prueba gratis termina' : 'Tu plan vence') + ' en ' + dias + (dias === 1 ? ' día.' : ' días.'); }
+    else if (prueba) { estado = 'prueba'; texto = 'Prueba gratis: te quedan ' + dias + ' días.'; }
+    else return { estado: 'ok', dias };
+    const wa = 'https://wa.me/' + ((C && C.contactoWa) || '573127921501') + '?text=' + encodeURIComponent('Hola, quiero renovar mi ' + producto + ' (' + (n.nombre || '') + ')');
+    return { estado, dias, texto, wa };
+  }
+  window.Store.util = { slugify, num, avatar, logoBarber, aplicarMarca, vigencia, MARCAS, FUENTES };
 })();
