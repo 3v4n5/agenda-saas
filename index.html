@@ -122,7 +122,7 @@ function pintar(){
   const n = st.n, w = wa(n, 'Hola, quisiera consultar por una cita en ' + n.nombre);
   let h = (n.portada ? '<div class="portada" style="background-image:url(\'' + esc(n.portada) + '\')"></div>' : '') + '<div class="hero"><h1>Reserva tu cita</h1><p>' + esc(n.descripcion || 'Elige el servicio, el día y la hora. Te confirmamos enseguida.') + '</p><div class="meta">'
     + (n.direccion ? '<span class="chip">📍 ' + esc(n.direccion + (n.ciudad ? ', ' + n.ciudad : '')) + '</span>' : '')
-    + (w ? '<a class="chip wa" href="' + esc(w) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div></div>';
+    + '</div></div>';
   h += '<div id="mis"></div>';
   if (!st.srv.length) h += '<section class="paso"><p class="vacio">Este negocio aún no tiene servicios para reservar.</p></section>';
   else {
@@ -218,7 +218,6 @@ function exito(r){
   $('app').innerHTML = '<div class="hero"></div><section class="paso ok"><div class="big">' + (conf ? '✅' : '🕒') + '</div><h2>' + (r.cambio ? '¡Cita cambiada!' : conf ? '¡Cita confirmada!' : '¡Solicitud enviada!') + '</h2>'
     + '<p class="vacio">' + (conf ? 'Te esperamos.' : n.nombre + ' confirmará tu cita pronto.') + '</p>'
     + '<div class="cita"><span class="badge">' + (conf ? 'Confirmada' : 'Pendiente de confirmar') + '</span><p style="margin:10px 0 0"><strong>' + esc(r.servicio) + '</strong> · ' + T.dur(r.duracion_min) + (r.prof ? ' · con ' + esc(r.prof) : '') + '<br>' + esc(T.largo(r.inicio)) + ', <strong>' + esc(T.hora(r.inicio)) + '</strong>' + (n.direccion ? '<br>📍 ' + esc(n.direccion) : '') + '</p></div>'
-    + (w ? '<a class="btn wa" href="' + esc(w) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>' : '')
     + '<button class="btn sec" id="otra" type="button">Reservar otra cita</button></section><div id="mis"></div>';
   $('otra').onclick = pintar; window.scrollTo({ top: 0, behavior: 'smooth' }); pintarMis();
 }
