@@ -1,9 +1,9 @@
 -- ============================================================================
 --  PLANES Y INGRESOS — Se ejecuta una vez en el SQL Editor (después de schema.sql, vigencia.sql y equipo.sql). Es idempotente.
 --    · Cada negocio tiene un nivel: 'esencial' | 'negocio' | 'pro'.  Durante la PRUEBA de 30 días tiene todo (como Pro).
---    · Esencial: 1 profesional, sin cuentas de equipo ni ingresos.
---      Negocio:  hasta 3 profesionales con cuenta propia + ingresos (dueño: total y por profesional; cada uno: los suyos).
---      Pro:      hasta 10 + comisión por profesional + exportar a Excel (CSV).
+--    · Esencial: hasta 3 profesionales, sin cuentas de equipo ni ingresos.
+--      Negocio:  hasta 5 profesionales con cuenta propia + ingresos (dueño: total y por profesional; cada uno: los suyos).
+--      Pro:      hasta 15 + comisión por profesional + exportar a Excel (CSV).
 --    · El dueño NO puede cambiar su nivel: solo tú, desde aquí:
 --        select public.saas_nivel('barberia-x', 'negocio');
 --        select public.saas_activar('agenda', 'barberia-x', 30, 'negocio');   -- activa 30 días y fija el nivel
@@ -74,7 +74,7 @@ create or replace function public.ag_prof_limite() returns trigger language plpg
 declare lim int; nv text;
 begin
   nv := public.ag_nivel_de(new.negocio_id);
-  lim := case nv when 'esencial' then 1 when 'negocio' then 3 else 10 end;
+  lim := case nv when 'esencial' then 3 when 'negocio' then 5 else 15 end;
   if (select count(*) from ag_profesionales where negocio_id = new.negocio_id) >= lim then
     raise exception 'Tu plan permite hasta % profesional(es). Sube de plan para agregar más.', lim;
   end if;

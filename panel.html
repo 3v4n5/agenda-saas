@@ -101,7 +101,7 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><div id="vig" class="vig" hidden></div><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=13"></script>
+<script src="store.js?v=14"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -110,7 +110,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const app = $('app'), st = { tab: 'agenda', dia: T.hoy(), n: null, pros: [], fp: '', hp: '', rol: { rol: 'dueno' }, eq: [], nivel: 'pro', com: {} };
 const say = (id, t, ok) => { const e = $(id); if (e) { e.textContent = t || ''; e.className = 'msg ' + (t ? (ok ? 'ok' : 'err') : ''); } };
 const telWa = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '57' + d; return d; };
-const NV = { esencial: 0, negocio: 1, pro: 2 }, NOMV = { esencial: 'Esencial', negocio: 'Negocio', pro: 'Pro' }, LIM = { esencial: 1, negocio: 3, pro: 10 };
+const NV = { esencial: 0, negocio: 1, pro: 2 }, NOMV = { esencial: 'Esencial', negocio: 'Negocio', pro: 'Pro' }, LIM = { esencial: 3, negocio: 5, pro: 15 };
 const tiene = min => (NV[st.nivel] ?? 2) >= NV[min];
 const pesos = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(n) || 0);
 const CFGslug = (window.CFG && CFG.slug) || 'demo';
@@ -347,7 +347,7 @@ async function vEquipo(){
     + (l.length ? l.map(x => '<div class="it"><img class="av44" alt="" src="' + esc(avP(x)) + '"><div class="t"><strong>' + esc(x.nombre) + (x.activo ? '' : ' (oculto)') + '</strong><small>' + esc(x.cargo || '') + '</small><small>' + (mail(x.id) ? '🔑 Entra con ' + esc(mail(x.id)) : 'Sin acceso propio') + '</small></div><button class="btn sm sec" data-ep="' + esc(x.id) + '">Editar</button></div>').join('') : '<p class="vacio">Aún no tienes profesionales.</p>')
     + (tiene('negocio') ? '' : '<div class="lock"><b>Cuentas propias para cada profesional</b>Con el plan Negocio cada uno entra con su correo y ve solo su agenda y sus ingresos. ' + lnkPlan('Negocio') + '</div>')
     + '<div class="acts"><button class="btn" id="np" type="button">+ Agregar profesional</button></div><div class="msg" id="em"></div></div>';
-  $('np').onclick = () => { if (l.length >= (LIM[st.nivel] || 10)) return say('em', 'Tu plan ' + NOMV[st.nivel] + ' permite hasta ' + LIM[st.nivel] + ' profesional(es). Sube de plan para agregar más.'); dlgProf(null); };
+  $('np').onclick = () => { if (l.length >= (LIM[st.nivel] || 15)) return say('em', 'Tu plan ' + NOMV[st.nivel] + ' permite hasta ' + LIM[st.nivel] + ' profesional(es). Sube de plan para agregar más.'); dlgProf(null); };
   app.querySelectorAll('[data-ep]').forEach(b => b.onclick = () => dlgProf(l.find(x => x.id === b.dataset.ep)));
 }
 function dlgProf(x){
@@ -425,7 +425,7 @@ async function vHorario(){
 /* ── mi negocio ── */
 function vNegocio(){
   const n = st.n; st.ap = { c: n.color_marca || '', f: n.fuente || 'moderna' }; const url = new URL(S.enlace(n.slug), location.href).href.replace('/panel.html', '/');
-  const inc = { esencial: 'Agenda con reservas en línea, sin cruces, con tu marca. 1 profesional.', negocio: 'Hasta 3 profesionales con cuenta propia e ingresos por profesional.', pro: 'Hasta 10 profesionales, comisiones y exportar a Excel.' };
+  const inc = { esencial: 'Agenda con reservas en línea, sin cruces, con tu marca. Hasta 3 profesionales.', negocio: 'Hasta 5 profesionales con cuenta propia e ingresos por profesional.', pro: 'Hasta 15 profesionales, comisiones y exportar a Excel.' };
   const base = st.rol.nivel_base || st.nivel;
   app.innerHTML = '<div class="card"><h2>Tu plan <span class="plan">' + NOMV[base] + '</span></h2><p class="vacio" style="margin:0">' + esc(inc[base]) + (st.rol.plan === 'prueba' ? ' Durante la prueba gratis tienes todas las funciones (como Pro).' : '') + '</p>' + (base !== 'pro' ? '<div class="acts">' + lnkPlan(base === 'esencial' ? 'Negocio' : 'Pro').replace('<a ', '<a class="btn sm sec" ') + '</div>' : '') + '</div>'
     + '<div class="card"><h2>Tu enlace para clientes</h2><code class="url" id="lk">' + esc(url) + '</code><div class="acts"><button class="btn sm" id="cp" type="button">Copiar enlace</button><a class="btn sm sec" target="_blank" rel="noopener" href="' + esc('https://wa.me/?text=' + encodeURIComponent('Reserva tu cita en ' + n.nombre + ': ' + url)) + '">Compartir por WhatsApp</a></div></div>'

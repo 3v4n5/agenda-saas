@@ -231,7 +231,7 @@
     async profesionales() { const r = await demo.rol(); return (leerD().profesionales || []).filter(p => r.rol !== 'staff' || p.id === r.prof_id).sort((a, b) => a.orden - b.orden); },
     async guardarProfesional(p) {
       const d = leerD(); d.profesionales = d.profesionales || []; const x = { ...p };
-      if (!x.id) { const lim = { esencial: 1, negocio: 3, pro: 10 }[d.negocio.nivel || 'pro']; if (d.profesionales.length >= lim) throw new Error('Tu plan permite hasta ' + lim + ' profesional(es). Sube de plan para agregar más.'); x.id = uid(); x.orden = d.profesionales.length; x.activo = x.activo !== false; d.profesionales.push(x); d.horarios = d.horarios.concat([1, 2, 3, 4, 5].map(dia => ({ id: uid(), prof_id: x.id, dia, desde: '09:00', hasta: '18:00' }))); }
+      if (!x.id) { const lim = { esencial: 3, negocio: 5, pro: 15 }[d.negocio.nivel || 'pro']; if (d.profesionales.length >= lim) throw new Error('Tu plan permite hasta ' + lim + ' profesional(es). Sube de plan para agregar más.'); x.id = uid(); x.orden = d.profesionales.length; x.activo = x.activo !== false; d.profesionales.push(x); d.horarios = d.horarios.concat([1, 2, 3, 4, 5].map(dia => ({ id: uid(), prof_id: x.id, dia, desde: '09:00', hasta: '18:00' }))); }
       else d.profesionales = d.profesionales.map(o => o.id === x.id ? { ...o, ...x } : o);
       guardarD(d); return x;
     },

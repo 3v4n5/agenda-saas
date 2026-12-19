@@ -56,7 +56,7 @@ Cada negocio tiene un **nivel** (`esencial`, `negocio`, `pro`) y el panel muestr
 | | Esencial | Negocio | Pro |
 |---|---|---|---|
 | Reservas, sin cruces, marca, panel | ✓ | ✓ | ✓ |
-| Profesionales | 1 | hasta 3 | hasta 10 |
+| Profesionales | hasta 3 | hasta 5 | hasta 15 |
 | Cuenta propia por profesional | – | ✓ | ✓ |
 | Ingresos (dueño: total y por profesional; cada uno: los suyos) | – | ✓ | ✓ |
 | Comisión por profesional y exportar a CSV | – | – | ✓ |
