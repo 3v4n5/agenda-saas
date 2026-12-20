@@ -263,7 +263,7 @@
 
   /* Enlaces de los correos (confirmar cuenta / recuperar clave): llegan con el token en el # de la URL */
   const volver = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'panel.html';
-  let hashP = null, recup = false;
+  let hashP = null, recup = false, recTok = null;
   (() => {
     const h = location.hash; if (!/access_token=|error_code=|token_hash=/.test(h)) return;
     const q = new URLSearchParams(h.slice(1)); history.replaceState(null, '', location.pathname + location.search);
@@ -281,6 +281,7 @@
         const r = await fetch(base + '/auth/v1/user', { headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + t } });
         if (!r.ok) throw 0;
         guardarSes({ access_token: t, refresh_token: q.get('refresh_token'), expires_at: Number(q.get('expires_at')) || Math.floor(Date.now() / 1000) + Number(q.get('expires_in') || 3600), token_type: 'bearer', user: await r.json() });
+        if (recup) recTok = t;
         if (recup) document.addEventListener('DOMContentLoaded', clavePide); if (recup && document.readyState !== 'loading') clavePide();
       } catch { window.__authError = 'El enlace ya no es válido o venció. Pide uno nuevo desde «Olvidé mi contraseña».'; setTimeout(() => { const e = document.getElementById('m'); if (e) e.textContent = window.__authError; }, 600); }
     })();
@@ -290,14 +291,19 @@
     if (document.getElementById('npw')) return;
     const d = document.createElement('dialog'); d.id = 'npw';
     d.style.cssText = 'border:0;border-radius:16px;padding:22px;max-width:360px;width:calc(100% - 32px);font:inherit';
-    d.innerHTML = '<form method="dialog" style="display:grid;gap:12px"><h2 style="margin:0;font-size:20px">Crea tu nueva contraseña</h2><p style="margin:0;font-size:14px;opacity:.75">Escribe la contraseña con la que vas a entrar de ahora en adelante.</p><input id="npwIn" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" style="padding:12px;border:1px solid #8886;border-radius:10px;font:inherit"><div id="npwErr" style="color:#c0392b;font-size:13px;min-height:16px"></div><button id="npwGo" type="submit" style="padding:12px;border:0;border-radius:10px;background:#111;color:#fff;font:inherit;font-weight:700;cursor:pointer">Guardar contraseña</button></form>';
+    d.innerHTML = '<form method="dialog" style="display:grid;gap:12px"><h2 style="margin:0;font-size:20px">Crea tu nueva contraseña</h2><p style="margin:0;font-size:14px;opacity:.75">Escribe la contraseña con la que vas a entrar de ahora en adelante.</p><input id="npwIn" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" style="padding:12px;border:1px solid #8888;border-radius:10px;font:inherit;background:transparent;color:inherit"><div id="npwErr" style="color:#c0392b;font-size:13px;min-height:16px"></div><button id="npwGo" type="submit" style="padding:12px;border:0;border-radius:10px;background:#c0262d;color:#fff;font:inherit;font-weight:700;cursor:pointer">Guardar contraseña</button></form>';
     document.body.appendChild(d); d.addEventListener('cancel', e => e.preventDefault()); d.showModal();
     d.querySelector('form').onsubmit = async e => {
       e.preventDefault(); const p = document.getElementById('npwIn').value, er = document.getElementById('npwErr');
       if (p.length < 8) { er.textContent = 'Usa al menos 8 caracteres.'; return; }
-      const r = await fetch(base + '/auth/v1/user', { method: 'PUT', headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + ses.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: p }) });
-      if (!r.ok) { let m = ''; try { m = (await r.json()).msg || ''; } catch {} er.textContent = m || 'No se pudo guardar. Pide un enlace nuevo.'; return; }
-      d.close(); d.remove();
+      const tok = recTok || (ses && ses.access_token); if (!tok) { er.textContent = 'El enlace ya no es válido. Pide uno nuevo desde «Olvidé mi contraseña».'; return; }
+      const b = document.getElementById('npwGo'); b.disabled = true; b.textContent = 'Guardando…';
+      try {
+        const r = await fetch(base + '/auth/v1/user', { method: 'PUT', headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: p }) });
+        if (!r.ok) { let m = ''; try { const j = await r.json(); m = j.msg || j.message || ''; } catch {} if (/different from the old/i.test(m)) m = 'Usa una contraseña distinta a la anterior.'; else if (m) m = 'No se pudo guardar: ' + m; er.textContent = m || 'No se pudo guardar. Pide un enlace nuevo.'; b.disabled = false; b.textContent = 'Guardar contraseña'; return; }
+      } catch { er.textContent = 'Sin conexión. Inténtalo de nuevo.'; b.disabled = false; b.textContent = 'Guardar contraseña'; return; }
+      recTok = null; d.querySelector('form').innerHTML = '<h2 style="margin:0;font-size:20px">Contraseña guardada</h2><p style="margin:0;font-size:14px;opacity:.75">Ya puedes entrar con tu correo y la nueva contraseña.</p><button type="button" id="npwOk" style="padding:12px;border:0;border-radius:10px;background:#c0262d;color:#fff;font:inherit;font-weight:700;cursor:pointer">Continuar</button>';
+      document.getElementById('npwOk').onclick = () => { d.close(); d.remove(); location.reload(); };
     };
   }
   const traducir = m => ({
@@ -362,7 +368,7 @@
       const r = await fetch(base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass }) });
       if (!r.ok) await falla(r); guardarSes(await r.json()); miN = null; rolC = null; return { email };
     },
-    async salir() { try { await api('/auth/v1/logout', { method: 'POST' }); } catch {} guardarSes(null); miN = null; rolC = null; },
+    async salir() { if (!recTok) try { await api('/auth/v1/logout', { method: 'POST' }); } catch {} guardarSes(null); miN = null; rolC = null; },
     async registrar(email, pass) {
       const r = await fetch(base + '/auth/v1/signup?redirect_to=' + encodeURIComponent(volver()), { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass, email_redirect_to: location.origin + location.pathname }) });
       if (!r.ok) await falla(r); const j = await r.json();
