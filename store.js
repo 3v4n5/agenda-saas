@@ -265,21 +265,27 @@
   const volver = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'panel.html';
   let hashP = null, recup = false;
   (() => {
-    const h = location.hash; if (!/access_token=|error_code=/.test(h)) return;
+    const h = location.hash; if (!/access_token=|error_code=|token_hash=/.test(h)) return;
     const q = new URLSearchParams(h.slice(1)); history.replaceState(null, '', location.pathname + location.search);
-    if (!q.get('access_token')) { window.__authError = 'El enlace ya no es válido o venció. Pide uno nuevo desde «Olvidé mi contraseña» o vuelve a registrarte.'; return; }
+    if (!q.get('access_token') && !q.get('token_hash')) { window.__authError = 'El enlace ya no es válido o venció. Pide uno nuevo desde «Olvidé mi contraseña» o vuelve a registrarte.'; return; }
     recup = q.get('type') === 'recovery';
     hashP = (async () => {
       try {
+        if (q.get('token_hash')) { /* enlace propio del correo: se valida aquí, sin pasar por supabase.co */
+          const v = await fetch(base + '/auth/v1/verify', { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: recup ? 'recovery' : 'email', token_hash: q.get('token_hash') }) });
+          if (!v.ok) throw 0;
+          const j = await v.json(); if (!j.access_token) throw 0;
+          q.set('access_token', j.access_token); q.set('refresh_token', j.refresh_token || ''); q.set('expires_in', String(j.expires_in || 3600)); if (j.expires_at) q.set('expires_at', String(j.expires_at));
+        }
         const t = q.get('access_token');
         const r = await fetch(base + '/auth/v1/user', { headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + t } });
         if (!r.ok) throw 0;
         guardarSes({ access_token: t, refresh_token: q.get('refresh_token'), expires_at: Number(q.get('expires_at')) || Math.floor(Date.now() / 1000) + Number(q.get('expires_in') || 3600), token_type: 'bearer', user: await r.json() });
         if (recup) document.addEventListener('DOMContentLoaded', clavePide); if (recup && document.readyState !== 'loading') clavePide();
-      } catch { window.__authError = 'El enlace ya no es válido. Pide uno nuevo.'; }
+      } catch { window.__authError = 'El enlace ya no es válido o venció. Pide uno nuevo desde «Olvidé mi contraseña».'; setTimeout(() => { const e = document.getElementById('m'); if (e) e.textContent = window.__authError; }, 600); }
     })();
   })();
-  document.addEventListener('DOMContentLoaded', () => { if (window.__authError) setTimeout(() => { const e = document.getElementById('lErr'); if (e) e.textContent = window.__authError; }, 400); });
+  document.addEventListener('DOMContentLoaded', () => { if (window.__authError) setTimeout(() => { const e = document.getElementById('m'); if (e) e.textContent = window.__authError; }, 400); });
   function clavePide() {
     if (document.getElementById('npw')) return;
     const d = document.createElement('dialog'); d.id = 'npw';
