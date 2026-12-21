@@ -102,7 +102,7 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><div id="vig" class="vig" hidden></div><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=2"></script>
-<script src="store.js?v=18"></script>
+<script src="store.js?v=19"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -426,6 +426,25 @@ async function vHorario(){
 }
 
 /* ── mi negocio ── */
+/* ── pago del plan con Wompi ── */
+const PRECIO = { esencial: [49000, 490000], negocio: [89000, 890000], pro: [149000, 1490000] };
+const NOMP2 = { esencial: 'Esencial', negocio: 'Negocio', pro: 'Pro' };
+const cop = n => '$' + n.toLocaleString('es-CO');
+function cajaPago(b) {
+  return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><h3 style="margin:0 0 8px;font-size:16px">Pagar tu plan</h3>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap"><select id="pgN" style="flex:1;min-width:140px">' + ['esencial', 'negocio', 'pro'].map(k => '<option value="' + k + '"' + (k === b ? ' selected' : '') + '>Plan ' + NOMP2[k] + '</option>').join('') + '</select>'
+    + '<select id="pgP" style="flex:1;min-width:140px"><option value="m">Mensual</option><option value="a">Anual</option></select></div>'
+    + '<p id="pgT" style="margin:10px 0;font-weight:700;font-size:18px"></p><button class="btn" id="pgGo" type="button">Pagar con Wompi</button>'
+    + '<p style="margin:8px 0 0;font-size:13px;color:var(--soft,inherit);opacity:.8">Tarjeta, PSE, Nequi o Bancolombia, en la página segura de Wompi. Cuando el pago se aprueba, tu plan se activa solo.</p></div>';
+}
+function enlazarPago(slug, err) {
+  const t = () => { const n = $('pgN').value, a = $('pgP').value === 'a'; $('pgT').textContent = cop(PRECIO[n][a ? 1 : 0]) + (a ? ' por 12 meses (pagas 10)' : ' al mes'); };
+  $('pgN').onchange = $('pgP').onchange = t; t();
+  $('pgGo').onclick = async () => { const b = $('pgGo'); b.disabled = true; b.textContent = 'Abriendo el pago seguro…'; try { await Store.pagar(slug, $('pgN').value, $('pgP').value); } catch (e) { err(e.message); b.disabled = false; b.textContent = 'Pagar con Wompi'; } };
+}
+const VOLVIO_PAGO = new URLSearchParams(location.search).has('pago');
+if (VOLVIO_PAGO) history.replaceState(null, '', location.pathname + location.hash);
+if (VOLVIO_PAGO) st.tab = 'negocio';
 function tablaPlanes(base) {
   const F = [['Reservas en línea, sin cruces, con tu marca', 0], ['Hasta 3 profesionales', 0], ['Hasta 5 profesionales', 1], ['Cuenta propia para cada barbero', 1], ['Ingresos del negocio y por barbero', 1], ['Cada barbero ve sus propios ingresos', 1], ['Hasta 15 profesionales', 2], ['Comisión por profesional', 2], ['Exportar a Excel (CSV)', 2]];
   const N = ['Esencial', 'Negocio', 'Pro'];
@@ -437,7 +456,7 @@ function vNegocio(){
   const n = st.n; st.ap = { c: n.color_marca || '', f: n.fuente || 'moderna' }; const url = new URL(S.enlace(n.slug), location.href).href.replace('/panel.html', '/');
   const inc = { esencial: 'Agenda con reservas en línea, sin cruces, con tu marca. Hasta 3 profesionales.', negocio: 'Hasta 5 profesionales con cuenta propia e ingresos por profesional.', pro: 'Hasta 15 profesionales, comisiones y exportar a Excel.' };
   const base = st.rol.nivel_base || st.nivel;
-  app.innerHTML = '<div class="card"><h2>Tu plan <span class="plan">' + NOMV[base] + '</span></h2><p class="vacio" style="margin:0">' + esc(inc[base]) + (st.rol.plan === 'prueba' ? ' Durante la prueba gratis tienes todas las funciones (como Pro).' : '') + '</p>' + (st.rol.plan === 'prueba' ? tablaPlanes(base) : '') + (base !== 'pro' ? '<div class="acts">' + lnkPlan(base === 'esencial' ? 'Negocio' : 'Pro').replace('<a ', '<a class="btn sm sec" ') + '</div>' : '') + '</div>'
+  app.innerHTML = '<div class="card"><h2>Tu plan <span class="plan">' + NOMV[base] + '</span></h2><p class="vacio" style="margin:0">' + esc(inc[base]) + (st.rol.plan === 'prueba' ? ' Durante la prueba gratis tienes todas las funciones (como Pro).' : '') + '</p>' + (st.rol.plan === 'prueba' ? tablaPlanes(base) : '') + cajaPago(base) + '<div class="msg" id="pgM"></div></div>'
     + '<div class="card"><h2>Tu enlace para clientes</h2><code class="url" id="lk">' + esc(url) + '</code><div class="acts"><button class="btn sm" id="cp" type="button">Copiar enlace</button><a class="btn sm sec" target="_blank" rel="noopener" href="' + esc('https://wa.me/?text=' + encodeURIComponent('Reserva tu cita en ' + n.nombre + ': ' + url)) + '">Compartir por WhatsApp</a></div></div>'
     + '<div class="card"><h2>Datos del negocio</h2><div style="display:flex;gap:14px;align-items:center"><div class="logoprev" id="lp">' + (n.logo_url ? '<img alt="" src="' + esc(n.logo_url) + '" style="width:100%;height:100%;object-fit:cover">' : '🏷️') + '</div><div><label style="margin-top:0">Logo</label><input id="lg" type="file" accept="image/*"></div></div>'
     + '<label>Nombre</label><input id="a1" maxlength="80" value="' + esc(n.nombre) + '">'
@@ -453,6 +472,8 @@ function vNegocio(){
     + '<div class="chk"><input id="r6" type="checkbox"' + (n.publicado ? ' checked' : '') + '><label for="r6">Página de reservas visible</label></div>'
     + '<div class="msg" id="nm"></div><div class="acts"><button class="btn" id="ng" type="button">Guardar cambios</button></div></div>'
     + '<div class="card"><h2>Zona de peligro</h2><p class="vacio">Borra el negocio, sus servicios y todas sus citas. No se puede deshacer.</p><div class="acts"><button class="btn bad" id="nb" type="button">Borrar negocio</button></div></div>';
+  enlazarPago(n.slug, m => say('pgM', m));
+  if (VOLVIO_PAGO && !vNegocio.av) { vNegocio.av = 1; say('pgM', 'Gracias. Estamos confirmando tu pago con Wompi: tu plan se actualiza en unos segundos.', 1); setTimeout(() => location.reload(), 8000); }
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(url); $('cp').textContent = '¡Copiado!'; } catch { prompt('Copia el enlace:', url); } };
   $('lg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const u = await S.subirLogo(f); await S.guardarNegocio({ logo_url: u }); st.n.logo_url = u; $('lp').innerHTML = '<img alt="" src="' + esc(u) + '" style="width:100%;height:100%;object-fit:cover">'; say('nm', 'Logo actualizado.', 1); } catch (er) { say('nm', er.message); } };
   const pintaAp = () => { S.util.aplicarMarca({ color_marca: st.ap.c, fuente: st.ap.f }); $('sw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!st.ap.c && b.dataset.c === st.ap.c.toLowerCase()))); $('fts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.ap.f))); };

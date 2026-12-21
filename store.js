@@ -180,6 +180,7 @@
     // Rol: si el correo con que entró está asignado a un profesional, solo ve lo suyo
     async registrar(email) { return { confirmar: false, email, demo: true }; },
     async recuperar() { return true; },
+    async pagar() { throw new Error('En la demostración no se cobra. En tu panel real este botón abre el pago seguro de Wompi.'); },
     async rol() {
       const d = leerD(); const nv = d.negocio.nivel || 'pro';
       const e = (d.equipo || []).find(x => x.email === d.sesionEmail); const p = e && (d.profesionales || []).find(x => x.id === e.prof_id);
@@ -378,6 +379,14 @@
     async recuperar(email) {
       const r = await fetch(base + '/auth/v1/recover?redirect_to=' + encodeURIComponent(volver()), { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email }) });
       if (!r.ok) await falla(r); return true;
+    },
+    /* Pago con Wompi: la función de Supabase pone el precio y firma; aquí solo se abre el checkout */
+    async pagar(slug, nivel, periodo) {
+      const r = await fetch(base + '/functions/v1/wompi-firma', { method: 'POST', headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ producto: 'agenda', slug, nivel, periodo }) });
+      let j = {}; try { j = await r.json(); } catch {}
+      if (!r.ok || !j.signature) throw new Error(j.error || 'No se pudo iniciar el pago. Inténtalo de nuevo.');
+      const q = [['public-key', j.publicKey], ['currency', j.currency], ['amount-in-cents', String(j.amountInCents)], ['reference', j.reference], ['signature:integrity', j.signature], ['redirect-url', volver() + '?pago=1']];
+      location.href = 'https://checkout.wompi.co/p/?' + q.map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
     },
     // 'dueno' | 'staff' (profesional con su propio usuario) | null (usuario nuevo sin negocio). Sin equipo.sql instalado se comporta como dueño.
     async rol() {
