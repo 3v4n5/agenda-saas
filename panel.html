@@ -102,7 +102,7 @@ dialog::backdrop{background:#0008}
 <div class="wrap"><div id="vig" class="vig" hidden></div><nav class="tabs" id="tabs" hidden></nav><main id="app"></main></div>
 
 <script src="config.js?v=3"></script>
-<script src="store.js?v=21"></script>
+<script src="store.js?v=22"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -130,18 +130,20 @@ $('ver').onclick = () => { if (st.n) window.open(S.enlace(st.n.slug), '_blank');
 function pantallaLogin(modo){
   const nuevo = modo === 'nuevo';
   $('tabs').hidden = true; $('salir').hidden = true; $('ver').hidden = true; $('titulo').textContent = 'Panel';
-  app.innerHTML = '<div class="card login"><h2>' + (nuevo ? 'Crear mi cuenta' : 'Entrar a tu panel') + '</h2><p class="vacio">' + (nuevo ? 'Para profesionales del equipo: usa el mismo correo que te registró el dueño del negocio.' : 'Gestiona citas, servicios y horarios.') + '</p>'
+  app.innerHTML = '<div class="card login"><h2>' + (nuevo ? 'Crear mi cuenta' : 'Entrar a tu panel') + '</h2><p class="vacio">' + (nuevo ? 'Prueba gratis 30 días. Si eres del equipo de un negocio, usa el mismo correo con el que te registró el dueño.' : 'Gestiona citas, servicios y horarios.') + '</p>'
+    + (nuevo ? '<label for="nom">Tu nombre</label><input id="nom" autocomplete="name" placeholder="Ej. Laura Gómez">' : '')
     + '<label for="em">Correo</label><input id="em" type="email" autocomplete="username">'
     + '<label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="' + (nuevo ? 'new-password' : 'current-password') + '"' + (nuevo ? ' minlength="8"' : '') + '>'
     + '<div class="msg" id="m"></div><div class="acts"><button class="btn" id="go" type="button" style="flex:1">' + (nuevo ? 'Crear cuenta' : 'Entrar') + '</button></div>'
-    + '<div class="acts" style="margin-top:8px;gap:14px"><button class="btn sm sec" id="alt" type="button">' + (nuevo ? 'Ya tengo cuenta' : 'Soy del equipo: crear mi cuenta') + '</button>' + (nuevo ? '' : '<button class="btn sm sec" id="rec" type="button">Olvidé mi contraseña</button>') + '</div></div>';
+    + '<div class="acts" style="margin-top:8px;gap:14px"><button class="btn sm sec" id="alt" type="button">' + (nuevo ? 'Ya tengo cuenta' : 'Crear mi cuenta') + '</button>' + (nuevo ? '' : '<button class="btn sm sec" id="rec" type="button">Olvidé mi contraseña</button>') + '</div></div>';
   const go = async () => {
     const b = $('go'); b.disabled = true; say('m', '');
     try {
       const em = $('em').value.trim(), pw = $('pw').value;
       if (nuevo) {
+        const nom = $('nom').value.trim(); if (!nom) throw new Error('Escribe tu nombre.');
         if (pw.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
-        const r = await S.registrar(em, pw);
+        const r = await S.registrar(em, pw, nom);
         if (r.confirmar) { say('m', 'Te enviamos un correo para confirmar tu cuenta. Confírmalo y luego entra aquí.', 1); b.disabled = false; return; }
       } else await S.entrar(em, pw);
       iniciar();

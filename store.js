@@ -373,8 +373,8 @@
       if (!r.ok) await falla(r); guardarSes(await r.json()); miN = null; rolC = null; return { email };
     },
     async salir() { if (!recTok) try { await api('/auth/v1/logout', { method: 'POST' }); } catch {} guardarSes(null); miN = null; rolC = null; },
-    async registrar(email, pass) {
-      const r = await fetch(base + '/auth/v1/signup?redirect_to=' + encodeURIComponent(volver()), { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass, email_redirect_to: location.origin + location.pathname }) });
+    async registrar(email, pass, nombre) {
+      const r = await fetch(base + '/auth/v1/signup?redirect_to=' + encodeURIComponent(volver()), { method: 'POST', headers: { apikey: C.supabaseKey, ...J }, body: JSON.stringify({ email, password: pass, data: { nombre: nombre || '' }, email_redirect_to: location.origin + location.pathname }) });
       if (!r.ok) await falla(r); const j = await r.json();
       if (j.access_token) { guardarSes(j); miN = null; rolC = null; return { confirmar: false, email }; }
       return { confirmar: true, email };
