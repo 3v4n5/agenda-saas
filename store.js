@@ -4,7 +4,9 @@
    Toda la lógica de horas se calcula en hora de Colombia (UTC-5, sin horario de verano). */
 (() => {
   const C = window.CFG || {};
-  const SB = !!(C.supabaseUrl && C.supabaseKey);
+  /* ?demo=1 → demostración en el navegador (sin cuenta), aunque haya Supabase configurado */
+  const FD = new URLSearchParams(location.search).has('demo');
+  const SB = !!(C.supabaseUrl && C.supabaseKey) && !FD;
   const base = (C.supabaseUrl || '').replace(/\/$/, '');
   const TZ = 'America/Bogota', OFF = 5; // hora local = UTC-5
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -252,7 +254,7 @@
       d.citas.push(c); guardarD(d); return c;
     },
     async subirLogo(file) { return aDataUrl(await procesar(file, 320, .8)); },
-    enlace(slug) { return 'index.html' + (slug && slug !== 'demo' ? '?n=' + slug : ''); },
+    enlace() { return 'index.html?demo=1'; },
     reiniciar() { localStorage.removeItem(KD); },
   };
 
