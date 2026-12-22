@@ -104,6 +104,7 @@ dialog::backdrop{background:#0008}
 
 <script src="config.js?v=3"></script>
 <script src="store.js?v=23"></script>
+<script src="px.js?v=1"></script>
 <script>
 (function(){
 const S = Store, T = S.T, $ = id => document.getElementById(id);
@@ -148,6 +149,7 @@ function pantallaLogin(modo){
         const nom = $('nom').value.trim(); if (!nom) throw new Error('Escribe tu nombre.');
         if (pw.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
         const r = await S.registrar(em, pw, nom);
+        if (S.modo !== 'demo' && window.devansRegistro) devansRegistro('agenda');
         if (r.confirmar) { say('m', 'Te enviamos un correo para confirmar tu cuenta. Confírmalo y luego entra aquí.', 1); b.disabled = false; return; }
       } else await S.entrar(em, pw);
       iniciar();
