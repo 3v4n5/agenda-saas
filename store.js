@@ -254,6 +254,7 @@
       d.citas.push(c); guardarD(d); return c;
     },
     async subirLogo(file) { return aDataUrl(await procesar(file, 320, .8)); },
+    async subirPortada(file) { return aDataUrl(await procesar(file, 1400, .72)); },
     enlace() { return 'index.html?demo=1'; },
     reiniciar() { localStorage.removeItem(KD); },
   };
@@ -465,6 +466,10 @@
     },
     async subirLogo(file) {
       const n = await mio(); const b = await procesar(file, 320, .85); const ruta = `${n.id}/logo-${Date.now().toString(36)}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`;
+      await api('/storage/v1/object/ag-fotos/' + ruta, { method: 'POST', headers: { 'Content-Type': b.type }, body: b }); return pub(ruta);
+    },
+    async subirPortada(file) {
+      const n = await mio(); const b = await procesar(file, 1600, .8); const ruta = `${n.id}/portada-${Date.now().toString(36)}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`;
       await api('/storage/v1/object/ag-fotos/' + ruta, { method: 'POST', headers: { 'Content-Type': b.type }, body: b }); return pub(ruta);
     },
     enlace(slug) { return 'index.html?n=' + slug; },

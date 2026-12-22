@@ -25,6 +25,7 @@ create table if not exists public.ag_negocios (
 -- Apariencia (si la tabla ya existía)
 alter table public.ag_negocios add column if not exists color_marca text not null default '';
 alter table public.ag_negocios add column if not exists fuente text not null default 'moderna';
+alter table public.ag_negocios add column if not exists portada text not null default '';
 
 
 create table if not exists public.ag_servicios (
