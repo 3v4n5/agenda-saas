@@ -137,6 +137,9 @@ function pantallaLogin(modo){
     + '<label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="' + (nuevo ? 'new-password' : 'current-password') + '"' + (nuevo ? ' minlength="8"' : '') + '>'
     + '<div class="msg" id="m"></div><div class="acts"><button class="btn" id="go" type="button" style="flex:1">' + (nuevo ? 'Crear cuenta' : 'Entrar') + '</button></div>'
     + '<div class="acts" style="margin-top:8px;gap:14px"><button class="btn sm sec" id="alt" type="button">' + (nuevo ? 'Ya tengo cuenta' : 'Crear mi cuenta') + '</button>' + (nuevo ? '' : '<button class="btn sm sec" id="rec" type="button">Olvidé mi contraseña</button>') + '</div></div>';
+  { const q = new URLSearchParams(location.search);
+    if (q.get('registro') === '1') { if (nuevo && q.get('nombre')) $('nom').value = q.get('nombre').slice(0, 80); if (q.get('email')) $('em').value = q.get('email').slice(0, 120);
+      if (q.get('negocio')) try { localStorage.setItem('devans-reg-negocio', q.get('negocio').slice(0, 80)); } catch {} } }
   const go = async () => {
     const b = $('go'); b.disabled = true; say('m', '');
     try {
@@ -168,7 +171,7 @@ function pintarVig(n) {
   el.hidden = false;
 }
 async function iniciar(){
-  if (!(await S.sesion())) return pantallaLogin();
+  if (!(await S.sesion())) return pantallaLogin(new URLSearchParams(location.search).get('registro') === '1' ? 'nuevo' : '');
   st.rol = await S.rol(); const staff = st.rol.rol === 'staff'; st.nivel = st.rol.nivel || 'pro';
   if (st.rol.sin_acceso) { $('salir').hidden = false; $('demo').hidden = true; return pantallaSinAcceso(); }
   st.n = await S.miNegocio(); if (st.n) S.util.aplicarMarca(st.n);
@@ -204,6 +207,7 @@ function pantallaCrear(){
     + '<label for="nn">Nombre del negocio</label><input id="nn" maxlength="80">'
     + '<label for="ns">Dirección web (solo letras, números y guiones)</label><input id="ns" maxlength="60" placeholder="mi-barberia">'
     + '<div class="msg" id="m"></div><div class="acts"><button class="btn" id="cr" type="button">Crear</button></div></div>';
+  try { const g = localStorage.getItem('devans-reg-negocio'); if (g && !$('nn').value) { $('nn').value = g; $('ns').value = S.util.slugify(g); } } catch {}
   $('nn').oninput = () => { if (!$('ns').dataset.t) $('ns').value = S.util.slugify($('nn').value); };
   $('ns').oninput = () => { $('ns').dataset.t = 1; };
   $('cr').onclick = async () => {
