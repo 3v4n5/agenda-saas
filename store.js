@@ -521,7 +521,7 @@
     else if (dias <= 7) { estado = 'pronto'; texto = (prueba ? 'Tu prueba gratis termina' : 'Tu plan vence') + ' en ' + dias + (dias === 1 ? ' día.' : ' días.'); }
     else if (prueba) { estado = 'prueba'; texto = 'Prueba gratis: te quedan ' + dias + ' días.'; }
     else return { estado: 'ok', dias };
-    const wa = 'https://wa.me/' + ((C && C.contactoWa) || '573127921501') + '?text=' + encodeURIComponent('Hola, quiero renovar mi ' + producto + ' (' + (n.nombre || '') + ')');
+    const wa = 'https://wa.me/' + ((C && C.contactoWa) || '573236803369') + '?text=' + encodeURIComponent('Hola, quiero renovar mi ' + producto + ' (' + (n.nombre || '') + ')');
     return { estado, dias, texto, wa };
   }
   window.Store.util = { slugify, num, avatar, logoBarber, aplicarMarca, vigencia, MARCAS, FUENTES };

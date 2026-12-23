@@ -20,7 +20,7 @@ alter table public.saas_ajustes enable row level security;
 insert into public.saas_ajustes (clave, valor) values
   ('remitente', 'Devans <avisos@devans.online>'),
   ('copia', ''),
-  ('contacto_wa', '573127921501'),
+  ('contacto_wa', '573236803369'),
   ('precio', '')
 on conflict (clave) do nothing;
 

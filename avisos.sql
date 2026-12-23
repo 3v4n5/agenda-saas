@@ -49,7 +49,7 @@ begin
     get diagnostics filas = row_count;
     continue when filas = 0;
 
-    enlace := 'https://wa.me/' || coalesce(nullif(wa, ''), '573127921501') || '?text=' ||
+    enlace := 'https://wa.me/' || coalesce(nullif(wa, ''), '573236803369') || '?text=' ||
               replace('Hola, quiero renovar mi ' || r.prod || ' (' || coalesce(r.nombre, '') || ')', ' ', '%20');
     if t = 'd7' then
       asunto := 'Tu ' || r.prod || ' vence en 7 días';

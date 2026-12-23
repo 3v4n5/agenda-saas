@@ -350,7 +350,7 @@ async function vIngresos(){
 /* ── equipo ── */
 const enPrueba = () => st.rol && st.rol.plan === 'prueba';
 function bdg(nom) { return enPrueba() && !(NV[(st.rol.nivel_base || 'esencial')] >= NV[nom.toLowerCase()]) ? ' <span class="plan sm">Plan ' + nom + '</span>' : ''; }
-function lnkPlan(nom) { const w = (st.n && st.n.whatsapp) ? '' : ''; return '<a href="https://wa.me/573127921501?text=' + encodeURIComponent('Hola, quiero pasar mi agenda al plan ' + nom) + '" target="_blank" rel="noopener">Pedir el plan ' + nom + '</a>'; }
+function lnkPlan(nom) { const w = (st.n && st.n.whatsapp) ? '' : ''; return '<a href="https://wa.me/573236803369?text=' + encodeURIComponent('Hola, quiero pasar mi agenda al plan ' + nom) + '" target="_blank" rel="noopener">Pedir el plan ' + nom + '</a>'; }
 async function vEquipo(){
   const l = await S.profesionales(); st.eq = await S.equipo().catch(() => []);
   st.com = {}; if (tiene('pro')) (await S.comisiones().catch(() => [])).forEach(c => st.com[c.prof_id] = c.pct);
